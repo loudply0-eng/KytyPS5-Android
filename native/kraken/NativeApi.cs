@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using ProsperoPkgTool.Compression;
 
 namespace KytyKraken;
@@ -9,7 +10,7 @@ public static unsafe class NativeApi
 
     [UnmanagedCallersOnly(
         EntryPoint = "kyty_kraken_abi_version",
-        CallConvs = [typeof(CallConvCdecl)])]
+        CallConvs = new[] { typeof(CallConvCdecl) })]
     public static int AbiVersion() => AbiVersionValue;
 
     [UnmanagedCallersOnly(
