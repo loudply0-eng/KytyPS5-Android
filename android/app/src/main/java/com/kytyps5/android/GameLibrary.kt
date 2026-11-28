@@ -90,7 +90,7 @@ object GameLibrary {
             .filter { it.isFile && isSupportedImage(it) }
             .mapTo(into) { GameEntry(folder = it, title = it.nameWithoutExtension) }
         // Extension alone is not trusted: only validated PS5 FIH containers with bounded
-        // metadata are listed. PKG entries remain non-launchable until a legal install path exists.
+        // metadata are listed. PKG/FPKG entries stay non-launchable until the direct-mount preflight passes.
         children
             .filter { it.isFile && isPkgFile(it) }
             .mapNotNullTo(into) { readPkgEntry(it, cacheDir) }
