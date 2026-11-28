@@ -6,6 +6,13 @@
 
 // IWYU pragma: no_include <pthread.h>
 
+// The bundled Windows winpthread header exports this unsupported POSIX function as
+// a function-like macro. It must not rewrite the guest libkernel symbol declaration
+// below; Kyty provides its own implementation and ABI for that name.
+#if defined(_WIN32) && defined(pthread_attr_getguardsize)
+#undef pthread_attr_getguardsize
+#endif
+
 extern "C" {
 struct sched_param;
 }
