@@ -70,7 +70,7 @@ private:
 };
 
 std::shared_ptr<const abrj::INapsBlockDecoder> LoadNativeAotDecoder() {
-    std::vector<wchar_t> executable_path(32768, L'\\0');
+    std::vector<wchar_t> executable_path(32768, L'\0');
     const auto length = GetModuleFileNameW(
         nullptr,
         executable_path.data(),
