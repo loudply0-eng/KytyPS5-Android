@@ -1,6 +1,6 @@
-# Bundled Kraken decoder
+# Shared ABRJ Kraken decoder
 
-The Windows x64 Kyty build includes a NativeAOT DLL adapter around the
+The Windows x64 ABRJ engine builds include a NativeAOT DLL adapter around the
 clean-room Kraken decoder from ProsperoPkgTool.
 
 - Upstream: https://github.com/pearlxcore/ProsperoPkgTool
@@ -11,7 +11,7 @@ clean-room Kraken decoder from ProsperoPkgTool.
   and 4; TANS, RLE and recursive types fail closed.
 - The source is compiled as a separate NativeAOT shared library so the
   C++ emulator does not depend on a managed .NET runtime at game-launch time.
-- The current plugin exports ABI version 1 and a bounded 256 KiB block API.
+- The current plugin exports engine-neutral ABI version 1 and a bounded 256 KiB block API.
 
 This expands the readable debug FIH/NAPS subset. It does not decrypt encrypted
 retail PFS, acquire protected keys, unwrap/decrypt SELF containers, or make
