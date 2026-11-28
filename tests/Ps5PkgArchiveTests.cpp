@@ -417,7 +417,7 @@ void test_complete_fih_to_app0_mount() {
     require(mounted.filesystem->read_at(param->id, 0, param_bytes) ==
                 param_bytes.size(),
             "read CNT-backed param.json from the merged app0 view");
-    require(param_bytes[0] == '{' && param_bytes[1] == '}',
+    require(param_bytes[0] == '{' && param_bytes[1] == '"',
             "merged CNT param.json bytes remain backed by the original package");
 
     // The returned app0 filesystem must retain every source-backed layer even
@@ -445,7 +445,7 @@ void test_complete_fih_to_app0_mount() {
                 retained_param->id, 0, retained_param_bytes) ==
                 retained_param_bytes.size() &&
             retained_param_bytes[0] == '{' &&
-            retained_param_bytes[1] == '}',
+            retained_param_bytes[1] == '"',
             "CNT payload remains backed by the original package after mount release");
 }
 
