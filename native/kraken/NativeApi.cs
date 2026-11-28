@@ -9,12 +9,12 @@ public static unsafe class NativeApi
     private const int AbiVersionValue = 1;
 
     [UnmanagedCallersOnly(
-        EntryPoint = "kyty_kraken_abi_version",
+        EntryPoint = "abrj_kraken_abi_version",
         CallConvs = new[] { typeof(CallConvCdecl) })]
     public static int AbiVersion() => AbiVersionValue;
 
     [UnmanagedCallersOnly(
-        EntryPoint = "kyty_kraken_decode_block",
+        EntryPoint = "abrj_kraken_decode_block",
         CallConvs = [typeof(CallConvCdecl)])]
     public static int DecodeBlock(
         byte* source,
