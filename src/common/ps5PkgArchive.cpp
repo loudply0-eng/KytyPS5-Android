@@ -224,6 +224,11 @@ std::shared_ptr<ArchiveReader> OpenPs5PkgArchive(
     try {
         auto source = std::make_shared<abrj::ReadOnlyFileByteSource>(path);
         auto mounted = abrj::mount_naps_application_package(source);
+        // Do not expose a Play candidate unless every application file can be
+        // served by the currently configured decoder. This is a metadata-only
+        // CBlock preflight and avoids discovering compressed assets only after
+        // a guest has started reading them.
+        mounted.application_filesystem->require_directly_readable_files();
         return std::make_shared<Ps5PkgArchiveReader>(
             std::move(mounted.filesystem));
     } catch (const std::exception&) {
