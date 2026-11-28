@@ -24,7 +24,9 @@
 #include <vector>
 #include <fmt/format.h>
 #include <magic_enum.hpp>
+#if defined(KYTY_ANDROID)
 #include <pthread.h>
+#endif
 
 #if defined(KYTY_ANDROID)
 // SDLActivity calls the exported SDL_main() of libmain.so. SDL_main.h renames
