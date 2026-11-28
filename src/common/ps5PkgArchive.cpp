@@ -93,12 +93,54 @@ public:
         // through the NAPS block map. This rejects packages whose executable
         // intersects unsupported compressed blocks when no verified decoder
         // has been supplied, rather than showing a false-positive Play path.
+        constexpr std::array<std::uint8_t, 4> elf_magic{
+            0x7f, 'E', 'L', 'F'
+        };
+        constexpr std::array<std::uint8_t, 4> self_magic{
+            0x4f, 0x15, 0x3d, 0x1d
+        };
+        constexpr std::array<std::uint8_t, 4> kernel_self_magic{
+            0x54, 0x14, 0xf5, 0xee
+        };
+        constexpr std::uint64_t maximum_eboot_bytes = 512ull * 1024 * 1024;
+        if (eboot->second.size == 0 ||
+            eboot->second.size > maximum_eboot_bytes) {
+            throw abrj::PackageFilesystemError(
+                "PS5 package eboot.bin is empty or exceeds the 512 MiB launch-input safety limit.");
+        }
+
         std::array<std::uint8_t, 4> eboot_probe{};
         const auto probe_bytes = m_filesystem->read_at(
             eboot->second.id, 0, std::span<std::uint8_t>(eboot_probe));
         if (probe_bytes != eboot_probe.size()) {
             throw abrj::PackageFilesystemError(
                 "PS5 package eboot.bin is not readable by the current NAPS decoder path.");
+        }
+        const bool is_elf = eboot_probe == elf_magic;
+        const bool is_self = eboot_probe == self_magic ||
+                             eboot_probe == kernel_self_magic;
+        if (!is_elf && !is_self) {
+            throw abrj::PackageFilesystemError(
+                "PS5 package eboot.bin has neither an ELF nor a supported SELF signature.");
+        }
+
+        // Prove the complete executable range is available before the launcher
+        // advertises a Play action. Only a 1 MiB scratch buffer is retained;
+        // the executable remains in the selected original package.
+        std::array<std::uint8_t, 1024 * 1024> executable_probe{};
+        for (std::uint64_t offset = 0; offset < eboot->second.size;) {
+            const auto requested = static_cast<std::size_t>(
+                std::min<std::uint64_t>(
+                    executable_probe.size(), eboot->second.size - offset));
+            const auto obtained = m_filesystem->read_at(
+                eboot->second.id,
+                offset,
+                std::span<std::uint8_t>(executable_probe).first(requested));
+            if (obtained != requested) {
+                throw abrj::PackageFilesystemError(
+                    "PS5 package eboot.bin contains a range the current NAPS decoder cannot read.");
+            }
+            offset += obtained;
         }
     }
 
