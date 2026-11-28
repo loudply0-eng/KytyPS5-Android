@@ -10,7 +10,7 @@ contract already used by the launcher and guest filesystem:
 - mounts the readable FIH/NAPS application tree and unencrypted CNT metadata;
 - exposes the virtual application root through archive paths;
 - serves file ranges from the original package for `/app0`;
-- requires a readable root `eboot.bin` before Kyty exposes the archive as a game.
+- requires a non-empty root `eboot.bin` (up to 512 MiB), accepts only ELF or known SELF magic, and streams the complete executable through a 1 MiB scratch buffer before Kyty exposes the archive as a game.
 
 The existing desktop launcher scans supported archives, reads
 `sce_sys/param.json` and `sce_sys/icon0.png` when available, creates the game
@@ -30,7 +30,9 @@ FIH/NAPS/CNT readers can mount:
 
 Retail/encrypted PFS data is rejected. Kraken-compressed NAPS blocks that need
 a decoder are rejected because no verified NAPS-compatible decoder is bundled
-in this change. Other PKG/LIH variants, protected-key acquisition, DRM
+in this change. Kyty's current SELF loader also rejects compressed SELF segment
+payloads; uncompressed SELF structures are recognized by the loader, but this
+PR does not independently validate every SELF segment before the Play action. Other PKG/LIH variants, protected-key acquisition, DRM
 circumvention, package installation, patch merging and SELF decryption are
 not provided. A package being listed is not a claim that the title will boot
 or be playable.
