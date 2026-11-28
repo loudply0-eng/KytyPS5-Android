@@ -164,6 +164,9 @@ std::vector<std::uint8_t> make_inner_image() {
     return image;
 }
 
+void put_u40(std::vector<std::uint8_t>& bytes, const std::size_t offset,
+             const std::uint64_t value);
+
 std::vector<std::uint8_t> make_layout(const bool compressed_eboot = false) {
     // NAPS: two file-index entries, four logical 256 KiB blocks and six
     // CBlock records. U2C begins at 0x22 and CBlocks begin at 0x2c.
