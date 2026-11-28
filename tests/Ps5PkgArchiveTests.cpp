@@ -107,7 +107,7 @@ std::vector<std::uint8_t> make_inner_image() {
     constexpr std::size_t root_directory = 2 * naps_block_size;
     constexpr std::size_t uroot_directory = root_directory + 0x1000;
     constexpr std::size_t eboot_data = 3 * naps_block_size;
-    constexpr std::string_view eboot = "NAPS-APP0-EBOOT-PAYLOAD\n";
+    constexpr std::string_view eboot = "\\x7f" "ELF NAPS-APP0-EBOOT-PAYLOAD\n";
 
     std::vector<std::uint8_t> image(4 * naps_block_size, 0);
 
@@ -185,13 +185,15 @@ std::vector<std::uint8_t> make_layout() {
     layout[39] = 3;
     for (std::size_t index = 40; index < 44; ++index) layout[index] = 3;
 
+    constexpr std::string_view eboot = "\\x7f" "ELF NAPS-APP0-EBOOT-PAYLOAD\n";
+
     // CBlock 0 is the run base. CBlocks 1..3 carry the logical metadata
     // blocks. CBlock 4 is the separate eboot.bin record at logical offset
     // 0xC0000; its doubled UOffset selector is zero. CBlock 5 marks the
-    // verbatim 24-byte final span.
+    // complete verbatim eboot.bin range.
     put_le64(layout, 44, 1ull << 18);
     put_le64(layout, 44 + 4 * 9, 0);
-    put_le64(layout, 44 + 5 * 9, 24);
+    put_le64(layout, 44 + 5 * 9, eboot.size());
     return layout;
 }
 
@@ -390,7 +392,7 @@ void test_complete_fih_to_app0_mount() {
     require(mounted.logical_image->logical_size() == 0x100000,
             "mount four logical NAPS blocks");
     const auto eboot = mounted.filesystem->stat("eboot.bin");
-    constexpr std::string_view expected = "NAPS-APP0-EBOOT-PAYLOAD\n";
+    constexpr std::string_view expected = "\\x7f" "ELF NAPS-APP0-EBOOT-PAYLOAD\n";
     require(eboot && eboot->size == expected.size(),
             "compose FIH, outer NAPS, U2C/CBlock and uroot app filesystem");
 
@@ -453,7 +455,7 @@ void test_kyty_archive_registry_reads_original_pkg() {
 
     const auto root = Common::MakeArchivePath(pkg.path());
     const auto eboot_info = Common::File::GetInfo(root / "eboot.bin");
-    constexpr std::string_view expected_eboot = "NAPS-APP0-EBOOT-PAYLOAD\n";
+    constexpr std::string_view expected_eboot = "\\x7f" "ELF NAPS-APP0-EBOOT-PAYLOAD\n";
     require(eboot_info && eboot_info->is_file &&
                 eboot_info->size == expected_eboot.size(),
             "Kyty archive API exposes the root app0 eboot.bin metadata");
@@ -514,7 +516,7 @@ void test_mount_uroot_and_read_eboot() {
     require(root && root->kind == abrj::PackageEntryKind::Directory,
             "expose virtual app root");
     const auto eboot = filesystem->stat("eboot.bin");
-    constexpr std::string_view expected = "NAPS-APP0-EBOOT-PAYLOAD\n";
+    constexpr std::string_view expected = "\\x7f" "ELF NAPS-APP0-EBOOT-PAYLOAD\n";
     require(eboot && eboot->kind == abrj::PackageEntryKind::File &&
             eboot->size == expected.size(),
             "index eboot.bin beneath uroot as virtual app root");
