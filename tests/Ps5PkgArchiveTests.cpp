@@ -1,6 +1,7 @@
 #include "abrj/naps_application_filesystem.hpp"
 #include "common/archive.h"
 #include "common/file.h"
+#include "common/nativeKrakenDecoder.h"
 
 #include <algorithm>
 #include <chrono>
@@ -597,6 +598,9 @@ void test_mount_uroot_and_read_eboot() {
 } // namespace
 
 int main() {
+#if defined(_WIN32)
+    test_native_kraken_decoder_plugin_and_raw_entropy_vector();
+#endif
     test_kraken_codec_flags_follow_even_odd_selectors();
     test_complete_fih_to_app0_mount();
     test_kyty_archive_registry_reads_original_pkg();

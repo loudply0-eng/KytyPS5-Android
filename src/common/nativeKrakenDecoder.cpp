@@ -75,7 +75,7 @@ std::shared_ptr<const abrj::INapsBlockDecoder> LoadNativeAotDecoder() {
         nullptr,
         executable_path.data(),
         static_cast<DWORD>(executable_path.size()));
-    if (length == 0 || length >= executable_path.size()) return {};
+    if (length == 0 || length >= static_cast<DWORD>(executable_path.size())) return {};
 
     const std::filesystem::path executable(
         std::wstring(executable_path.data(), length));

@@ -150,6 +150,8 @@ jobs:
         run: |
           cmake --install _Build/windows --prefix _Build/windows/install
           Copy-Item "_Build/windows/kraken-plugin/KytyKrakenDecoder.dll" "_Build/windows/install/KytyKrakenDecoder.dll" -Force
+          New-Item -ItemType Directory -Force "_Build/windows/install/licenses" | Out-Null
+          Copy-Item "licenses/ProsperoPkgTool-MIT.txt" "_Build/windows/install/licenses/ProsperoPkgTool-MIT.txt" -Force
           if (!(Test-Path "_Build/windows/install/kyty_emulator.exe")) {
             throw "Kyty emulator executable missing from install tree"
           }

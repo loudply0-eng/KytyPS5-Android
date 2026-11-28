@@ -23,7 +23,7 @@ public static unsafe class NativeApi
         byte* destination,
         int destinationLength)
     {
-        if (source is null || destination is null ||
+        if (source == null || destination == null ||
             sourceLength <= 0 || sourceLength > KrakenDecoder.MaxBlockSize ||
             destinationLength <= 0 || destinationLength > KrakenDecoder.MaxBlockSize ||
             codecFlags < 0 || codecFlags > 0x7f ||
