@@ -259,23 +259,6 @@ class PfsImageReader private constructor(
             val slot = remaining / slotDivisor
             if (slot !in 0 until pointersPerBlock) return null
 
-            val pointerBlockOffset = try {
-                Math.multiplyExact(pointerBlock, superblock.blockSize)
-            } catch (_: ArithmeticException) {
-                return null
-            }
-            if (!rangeFits(pointerBlockOffset, superblock.blockSize, segmentSize)) return null
-
-            val slotOffset = try {
-                Math.multiplyExact(slot, 4L)
-            } catch (_: ArithmeticException) {
-                return null
-            }
-            val pointerOffset = try {
-                Math.addExact(segmentOffset, Math.addExact(pointerBlockOffset, slotOffset))
-            } catch (_: ArithmeticException) {
-                return null
-            }
             val nextBlock = readIndirectPointer(pointerBlock, slot, pointersPerBlock) ?: return null
             if (nextBlock < firstDataBlock || nextBlock >= dataBlockLimit) return null
 
