@@ -80,7 +80,7 @@ std::shared_ptr<const abrj::INapsBlockDecoder> LoadNativeAotDecoder() {
     const std::filesystem::path executable(
         std::wstring(executable_path.data(), length));
     const auto plugin_path =
-        executable.parent_path() / L"KytyKrakenDecoder.dll";
+        executable.parent_path() / L"ABRJKrakenDecoder.dll";
     const auto module = LoadLibraryExW(
         plugin_path.c_str(),
         nullptr,
@@ -88,9 +88,9 @@ std::shared_ptr<const abrj::INapsBlockDecoder> LoadNativeAotDecoder() {
     if (module == nullptr) return {};
 
     const auto version = reinterpret_cast<AbiVersionFunction>(
-        GetProcAddress(module, "kyty_kraken_abi_version"));
+        GetProcAddress(module, "abrj_kraken_abi_version"));
     const auto decode = reinterpret_cast<DecodeBlockFunction>(
-        GetProcAddress(module, "kyty_kraken_decode_block"));
+        GetProcAddress(module, "abrj_kraken_decode_block"));
     if (version == nullptr || decode == nullptr ||
         version() != kExpectedDecoderAbi) {
         FreeLibrary(module);
