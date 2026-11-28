@@ -59,11 +59,11 @@ jobs:
             -p:NativeLib=Shared `
             -p:PublishAot=true `
             --output _Build/windows/kraken-plugin
-          $plugin = "_Build/windows/kraken-plugin/KytyKrakenDecoder.dll"
+          $plugin = "_Build/windows/kraken-plugin/ABRJKrakenDecoder.dll"
           if (!(Test-Path $plugin)) {
             throw "NativeAOT Kraken decoder DLL was not produced: $plugin"
           }
-          Copy-Item $plugin "_Build/windows/KytyKrakenDecoder.dll" -Force
+          Copy-Item $plugin "_Build/windows/ABRJKrakenDecoder.dll" -Force
 
       - name: Locate vcpkg
         id: vcpkg
@@ -149,7 +149,7 @@ jobs:
         shell: pwsh
         run: |
           cmake --install _Build/windows --prefix _Build/windows/install
-          Copy-Item "_Build/windows/kraken-plugin/KytyKrakenDecoder.dll" "_Build/windows/install/KytyKrakenDecoder.dll" -Force
+          Copy-Item "_Build/windows/kraken-plugin/ABRJKrakenDecoder.dll" "_Build/windows/install/ABRJKrakenDecoder.dll" -Force
           New-Item -ItemType Directory -Force "_Build/windows/install/licenses" | Out-Null
           Copy-Item "licenses/ProsperoPkgTool-MIT.txt" "_Build/windows/install/licenses/ProsperoPkgTool-MIT.txt" -Force
           if (!(Test-Path "_Build/windows/install/kyty_emulator.exe")) {
