@@ -36,6 +36,10 @@ public:
         std::uint64_t offset,
         std::span<std::uint8_t> destination) const override;
 
+    // Throws when any indexed application file needs a NAPS decoder that
+    // is not present. This is a metadata-only preflight for launch candidates.
+    void require_directly_readable_files() const;
+
 private:
     struct Node {
         std::uint16_t mode{0};
