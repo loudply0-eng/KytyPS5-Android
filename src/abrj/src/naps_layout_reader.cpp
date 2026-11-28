@@ -616,6 +616,67 @@ NapsLayoutReader::logical_block(const std::uint32_t block) const {
     }
 }
 
+bool NapsLayoutReader::can_read_file_without_decoder(
+    const std::uint64_t file_logical_offset,
+    const std::uint64_t file_size) const {
+    if (!range_fits(file_logical_offset, file_size, logical_size_)) {
+        return false;
+    }
+    if (file_size == 0 || decoder_) {
+        return true;
+    }
+
+    const auto first_file_cblock = find_first_file_block(file_logical_offset);
+    const auto first_data = std::lower_bound(
+        data_cblock_indices_.begin(),
+        data_cblock_indices_.end(),
+        first_file_cblock);
+    if (first_data == data_cblock_indices_.end() ||
+        *first_data != first_file_cblock) {
+        return false;
+    }
+
+    const auto first_ordinal = static_cast<std::uint64_t>(
+        std::distance(data_cblock_indices_.begin(), first_data));
+    constexpr auto block_size = kNapsBlockSize;
+    const auto block_count = file_size / block_size +
+        (file_size % block_size == 0 ? 0 : 1);
+    if (first_ordinal > data_cblock_indices_.size() ||
+        block_count > data_cblock_indices_.size() - first_ordinal) {
+        return false;
+    }
+
+    std::uint64_t consumed = 0;
+    for (std::uint64_t block = 0; block < block_count; ++block) {
+        const auto data_index = first_ordinal + block;
+        const auto cblock_index =
+            data_cblock_indices_[static_cast<std::size_t>(data_index)];
+        if (cblock_index + 1 >= compressed_block_count_) {
+            return false;
+        }
+
+        const auto record = cblock(cblock_index);
+        const auto next = cblock(cblock_index + 1);
+        const auto stored_span =
+            (next.c_offset() - record.c_offset()) & 0x3ffff;
+        const auto logical_length = static_cast<std::uint32_t>(
+            std::min<std::uint64_t>(block_size, file_size - consumed));
+        const bool full_verbatim =
+            stored_span == 0 && logical_length == block_size;
+        if (stored_span < logical_length && !full_verbatim) {
+            return false;
+        }
+
+        const auto source_offset = disk_offset(cblock_index);
+        if (!range_fits(source_offset, logical_length, inner_image_->size())) {
+            return false;
+        }
+        consumed += logical_length;
+    }
+
+    return consumed == file_size;
+}
+
 std::size_t NapsLayoutReader::read_file_at(
     const std::uint64_t file_logical_offset,
     const std::uint64_t file_size,
