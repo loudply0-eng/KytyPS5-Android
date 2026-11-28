@@ -3,6 +3,7 @@ package com.kytyps5.android.library
 import java.io.Closeable
 import java.io.File
 import java.io.IOException
+import java.io.OutputStream
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -578,7 +579,17 @@ data class OuterPfsInspectionSummary(
     val innerPfsTitleId: String? = null,
     val innerPfsApplicationVersion: String? = null,
     val innerPfsPaths: List<String> = emptyList(),
-)
+    val innerPfsFilesUncompressed: Boolean? = null,
+    val innerPfsEbootReadable: Boolean? = null,
+) {
+    /** Ready for a read-only virtual /app0 mount; this is not a game-boot guarantee. */
+    val supportsDirectMount: Boolean
+        get() = state == OuterPfsInspectionState.MAPPED &&
+            firstPayloadReadable == true &&
+            krakenBlockCount == 0 &&
+            innerPfsFilesUncompressed == true &&
+            innerPfsEbootReadable == true
+}
 
 /**
  * Performs the potentially expensive Debug/Homebrew outer-PFS/NAPS probe off the UI thread.
@@ -587,6 +598,44 @@ data class OuterPfsInspectionSummary(
 object OuterPfsInspector {
     private const val MAX_INNER_PARAM_JSON_BYTES = 1024L * 1024L
     private const val MAX_INNER_PARAM_SFO_BYTES = 64L * 1024L
+    private const val MAX_EBOOT_BYTES = 512L * 1024L * 1024L
+
+    /** Keeps only the executable signature while the remaining bytes stream into a sink. */
+    private class PrefixCaptureOutputStream(private val prefixLimit: Int) : OutputStream() {
+        private val captured = ByteArray(prefixLimit)
+        private var written = 0
+
+        override fun write(value: Int) {
+            if (written < captured.size) captured[written] = value.toByte()
+            written++
+        }
+
+        override fun write(bytes: ByteArray, offset: Int, length: Int) {
+            if (offset < 0 || length < 0 || offset > bytes.size - length) {
+                throw IndexOutOfBoundsException()
+            }
+            val copyLength = minOf(length, (captured.size - written).coerceAtLeast(0))
+            if (copyLength > 0) bytes.copyInto(captured, written, offset, offset + copyLength)
+            written += length
+        }
+
+        fun prefix(): ByteArray = captured.copyOf(minOf(written, captured.size))
+    }
+
+    /**
+     * Mirrors the native archive reader's eboot preflight: verify a supported signature and
+     * stream the complete executable through bounded PFS reads without retaining its contents.
+     */
+    private fun hasReadableEboot(reader: PfsImageReader): Boolean {
+        val capture = PrefixCaptureOutputStream(4)
+        val size = reader.copyFileTo("eboot.bin", capture, MAX_EBOOT_BYTES) ?: return false
+        if (size < 4L) return false
+        val magic = capture.prefix()
+        val elf = byteArrayOf(0x7f, 'E'.code.toByte(), 'L'.code.toByte(), 'F'.code.toByte())
+        val self = byteArrayOf(0x4f, 0x15, 0x3d, 0x1d)
+        val kernelSelf = byteArrayOf(0x54, 0x14, 0xf5.toByte(), 0xee.toByte())
+        return magic.contentEquals(elf) || magic.contentEquals(self) || magic.contentEquals(kernelSelf)
+    }
 
     fun inspect(file: File, probe: PkgProbeResult): OuterPfsInspectionSummary {
         if (probe.fihSignedByte != 0x00) {
@@ -628,11 +677,15 @@ object OuterPfsInspector {
                 var innerPfsTitleId: String? = null
                 var innerPfsApplicationVersion: String? = null
                 var innerPfsPaths: List<String> = emptyList()
+                var innerPfsFilesUncompressed: Boolean? = null
+                var innerPfsEbootReadable: Boolean? = null
                 pfs.openMappedInnerPfsReader()?.use { inner ->
                     val innerEntries = inner.listEntries()
                     if (innerEntries != null) {
                         innerPfsEntryCount = innerEntries.size
                         innerPfsPaths = innerEntries.take(20).map { it.path }
+                        innerPfsFilesUncompressed = innerEntries.all { !it.compressed }
+                        innerPfsEbootReadable = hasReadableEboot(inner)
 
                         val paramJsonBytes =
                             inner.readFile("sce_sys/param.json", MAX_INNER_PARAM_JSON_BYTES)
@@ -680,6 +733,8 @@ object OuterPfsInspector {
                     innerPfsTitleId = innerPfsTitleId,
                     innerPfsApplicationVersion = innerPfsApplicationVersion,
                     innerPfsPaths = innerPfsPaths,
+                    innerPfsFilesUncompressed = innerPfsFilesUncompressed,
+                    innerPfsEbootReadable = innerPfsEbootReadable,
                 )
             }
         } catch (_: IOException) {

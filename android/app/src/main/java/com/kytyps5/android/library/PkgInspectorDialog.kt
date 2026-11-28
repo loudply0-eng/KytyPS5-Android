@@ -17,8 +17,9 @@ import java.util.Locale
 /**
  * Read-only inspector for PS5 FIH packages.
  *
- * This deliberately reports the package structure and readable CNT metadata only. It does not
- * decrypt PFS, install packages, process licences, or pass a PKG to the emulator.
+ * This reports package structure and provides a direct-mount attempt only after the
+ * plaintext Debug/Homebrew application tree and complete eboot.bin have passed read checks.
+ * It does not decrypt Retail data, decode Kraken/PFSC, install packages, or process licences.
  */
 class PkgInspectorDialog(
     private val activity: Activity,
@@ -33,6 +34,7 @@ class PkgInspectorDialog(
         probe: PkgProbeResult,
         metadata: PkgCntMetadata?,
         outerInspection: OuterPfsInspectionSummary? = null,
+        onTryLaunch: (() -> Unit)? = null,
     ) {
         val rtl = LauncherI18n.isRtl(settings.language)
         val content = LinearLayout(activity).apply {
@@ -124,6 +126,14 @@ class PkgInspectorDialog(
                     trInspection("NAPS layout mapped; first payload range read", "تم بناء خريطة NAPS وقراءة نطاق أول حمولة")
             }
             addRow(content, trInspection("Read-only status", "حالة القراءة فقط"), stateText)
+            addRow(
+                content,
+                trInspection("Direct PKG mount", "الربط المباشر للحزمة"),
+                trInspection(
+                    if (inspection.supportsDirectMount) "Ready to try" else "Not supported by this reader",
+                    if (inspection.supportsDirectMount) "جاهز لمحاولة التشغيل" else "غير مدعوم بهذا القارئ",
+                ),
+            )
             if (inspection.fileNames.isNotEmpty()) {
                 addRow(
                     content,
@@ -198,8 +208,8 @@ class PkgInspectorDialog(
         addSection(content, tr("Important limitation"))
         content.addView(TextView(activity).apply {
             text = trInspection(
-                "This build reads metadata and unencrypted Debug/Homebrew outer-PFS/NAPS ranges only. Kraken payloads remain compressed. Retail decryption, full extraction, package installation, licence processing, and direct PKG launch are not implemented.",
-                "هذه النسخة تقرأ البيانات الوصفية ونطاقات PFS/NAPS غير المشفّرة لحزم Debug/Homebrew فقط. تبقى بيانات Kraken مضغوطة. فك تشفير Retail واستخراج الملفات وتثبيت الحزم ومعالجة التراخيص والتشغيل المباشر غير منفذة.",
+                "Direct read-only PKG/FPKG mounting is enabled only for unencrypted Debug/Homebrew FIH/NAPS packages whose application files are uncompressed, contain a fully readable eboot.bin, and have no Kraken blocks. Retail decryption, Kraken/PFSC decoding, package installation, licence processing and DRM bypass are not implemented. A successful mount preflight does not guarantee that Kyty can boot the title; SELF loader and game compatibility limits still apply.",
+                "يتوفر الربط المباشر للقراءة فقط لحزم Debug/Homebrew من نوع FIH/NAPS غير المشفّرة عندما تكون ملفات التطبيق غير مضغوطة ويكون eboot.bin مقروءاً بالكامل ولا توجد كتل Kraken. لا يتوفر فك تشفير Retail أو فك Kraken/PFSC أو تثبيت الحزم أو معالجة التراخيص أو تجاوز DRM. نجاح فحص الربط لا يضمن إقلاع اللعبة؛ تبقى حدود محمّل SELF وتوافق الألعاب قائمة.",
             )
             textSize = 13f
             setPadding(0, 4.dp, 0, 8.dp)
@@ -209,11 +219,17 @@ class PkgInspectorDialog(
             layoutDirection = content.layoutDirection
             addView(content)
         }
-        AlertDialog.Builder(activity)
+        val builder = AlertDialog.Builder(activity)
             .setTitle(game.title)
             .setView(scroll)
-            .setPositiveButton(tr("OK"), null)
-            .show()
+        if (outerInspection?.supportsDirectMount == true && onTryLaunch != null) {
+            builder
+                .setNegativeButton(tr("OK"), null)
+                .setPositiveButton(tr("Play")) { _, _ -> onTryLaunch() }
+        } else {
+            builder.setPositiveButton(tr("OK"), null)
+        }
+        builder.show()
     }
 
     private fun addSection(parent: LinearLayout, title: String) {

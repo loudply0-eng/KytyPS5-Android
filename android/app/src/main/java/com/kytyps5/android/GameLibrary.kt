@@ -48,14 +48,21 @@ object GameLibrary {
     const val EXFAT_EXTENSION = "exfat"
     const val IMG_EXTENSION = "img"
     const val PKG_EXTENSION = "pkg"
+    const val FPKG_EXTENSION = "fpkg"
 
     /** Subtitle for a dump image in the grid; empty for anything else. */
     fun imageLabel(file: File): String = when (file.extension.lowercase()) {
         ZARCHIVE_EXTENSION -> "ZArchive"
         EXFAT_EXTENSION -> "exFAT image"
         IMG_EXTENSION -> "exFAT disk image"
-        PKG_EXTENSION -> "PS5 PKG · metadata only"
+        PKG_EXTENSION, FPKG_EXTENSION -> "PS5 PKG/FPKG · compatibility check"
         else -> ""
+    }
+
+    /** True for either supported PS5 package filename extension; content is always validated separately. */
+    fun isPkgFile(file: File): Boolean = when (file.extension.lowercase()) {
+        PKG_EXTENSION, FPKG_EXTENSION -> true
+        else -> false
     }
 
     /** How deep below the chosen folder to look; dumps are often nested one or two levels. */
@@ -85,7 +92,7 @@ object GameLibrary {
         // Extension alone is not trusted: only validated PS5 FIH containers with bounded
         // metadata are listed. PKG entries remain non-launchable until a legal install path exists.
         children
-            .filter { it.isFile && it.extension.equals(PKG_EXTENSION, ignoreCase = true) }
+            .filter { it.isFile && isPkgFile(it) }
             .mapNotNullTo(into) { readPkgEntry(it, cacheDir) }
         if (depth >= MAX_SCAN_DEPTH) return
         children.filter { it.isDirectory && !it.name.startsWith(".") }
@@ -196,7 +203,7 @@ object GameLibrary {
             icon = icon,
             contentId = metadata.contentId,
             launchable = false,
-            status = "PKG metadata • not installable",
+            status = "PKG/FPKG metadata • direct-mount compatibility check required",
         )
     }
 

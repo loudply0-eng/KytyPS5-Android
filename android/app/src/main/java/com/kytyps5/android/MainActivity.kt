@@ -313,7 +313,7 @@ class MainActivity : Activity() {
             is ScanResult.Failure -> showMessage(result.message)
             is ScanResult.Found -> when {
                 result.games.isEmpty() ->
-                    showMessage("No supported games found. Discovery supports extracted sce_sys/param.json folders, .zar, .exfat, validated exFAT .img, and recognized PS5 .pkg metadata (not installable).")
+                    showMessage("No supported games found. Discovery supports extracted sce_sys/param.json folders, .zar, .exfat, validated exFAT .img, and recognized PS5 .pkg/.fpkg packages (direct launch only for readable Debug/Homebrew layouts).")
                 else -> showMessage("${result.games.size} game(s) found. Tap to play, ⚙ or long-press for game settings.")
             }
         }
@@ -324,6 +324,11 @@ class MainActivity : Activity() {
             showPkgDetails(game)
             return
         }
+        launchGame(game)
+    }
+
+    /** Pass an extracted game folder, image or preflight-approved PKG/FPKG to Kyty's --game path. */
+    private fun launchGame(game: GameEntry) {
         val options = LaunchOptions.resolve(
             globalResolution = settings.resolution,
             globalHud = settings.hudEnabled,
@@ -345,13 +350,13 @@ class MainActivity : Activity() {
         )
     }
 
-    /** Inspect a recognized PKG off the UI thread; never send the PKG itself to the emulator. */
+    /** Inspect a recognized PKG off the UI thread; offer a direct-mount launch only after read preflight. */
     private fun showPkgDetails(game: GameEntry) {
-        if (!game.folder.isFile || !game.folder.extension.equals("pkg", ignoreCase = true)) {
+        if (!GameLibrary.isPkgFile(game.folder)) {
             showMessage(game.status ?: "This container is recognized but cannot be launched yet.")
             return
         }
-        showMessage("Reading package metadata…")
+        showMessage("Checking whether this unencrypted PKG can be mounted directly…")
         worker.execute {
             val probe = com.kytyps5.android.library.PkgProbe.probe(game.folder)
             val metadata = com.kytyps5.android.library.PkgProbe.readMetadata(game.folder)
@@ -360,7 +365,8 @@ class MainActivity : Activity() {
                 if (!isFinishing && !isDestroyed) {
                     if (probe.kind == com.kytyps5.android.library.PkgProbeResult.Kind.PS5_FIH) {
                         com.kytyps5.android.library.PkgInspectorDialog(this, settings).show(
-                            game, probe, metadata, outerInspection
+                            game, probe, metadata, outerInspection,
+                            onTryLaunch = { if (!isFinishing && !isDestroyed) launchGame(game) },
                         )
                     } else {
                         showMessage("The PKG file changed or failed validation. Rescan the games folder.")
