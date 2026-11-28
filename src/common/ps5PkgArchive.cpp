@@ -5,6 +5,7 @@
 #include "abrj/package_filesystem.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <span>
@@ -85,6 +86,19 @@ public:
             eboot->second.kind != abrj::PackageEntryKind::File) {
             throw abrj::PackageFilesystemError(
                 "PS5 package does not contain a root app0 eboot.bin.");
+        }
+
+        // Mounting the directory table is not enough to expose a runnable
+        // library entry: prove the eboot's first bytes are actually readable
+        // through the NAPS block map. This rejects packages whose executable
+        // intersects unsupported compressed blocks when no verified decoder
+        // has been supplied, rather than showing a false-positive Play path.
+        std::array<std::uint8_t, 4> eboot_probe{};
+        const auto probe_bytes = m_filesystem->read_at(
+            eboot->second.id, 0, std::span<std::uint8_t>(eboot_probe));
+        if (probe_bytes != eboot_probe.size()) {
+            throw abrj::PackageFilesystemError(
+                "PS5 package eboot.bin is not readable by the current NAPS decoder path.");
         }
     }
 
