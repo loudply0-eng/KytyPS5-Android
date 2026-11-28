@@ -4,6 +4,8 @@ name: Build and Release KytyPS5
 # only on demand.
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [android-boot-wip]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -41,6 +43,27 @@ jobs:
 
       - name: Setup Visual Studio environment
         uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Build native Kraken decoder plugin
+        shell: pwsh
+        run: |
+          dotnet publish native/kraken/KytyKrakenDecoder.csproj `
+            --configuration Release `
+            --runtime win-x64 `
+            --self-contained true `
+            -p:NativeLib=Shared `
+            -p:PublishAot=true `
+            --output _Build/windows/kraken-plugin
+          $plugin = "_Build/windows/kraken-plugin/ABRJKrakenDecoder.dll"
+          if (!(Test-Path $plugin)) {
+            throw "NativeAOT Kraken decoder DLL was not produced: $plugin"
+          }
+          Copy-Item $plugin "_Build/windows/ABRJKrakenDecoder.dll" -Force
 
       - name: Locate vcpkg
         id: vcpkg
@@ -115,17 +138,23 @@ jobs:
             audio_out2_port_tests pad_haptics_tests controller_settings_tests host_input_tests ime_dialog_tests lru_cache_tests virtual_memory_allocation_tests ^
             shader_recompiler_compute_tests ^
             resource_tracking_tests scalar_provenance_tests ^
-            resource_materialization_tests shader_vertex_metadata_tests archive_file_tests avplayer_file_tests --parallel
+            resource_materialization_tests shader_vertex_metadata_tests archive_file_tests ps5_pkg_archive_tests avplayer_file_tests --parallel
 
       - name: Test
         shell: cmd
         run: |
-          ctest --test-dir _Build/windows --output-on-failure -R "^(audio_out2_port|pad_haptics|controller_settings|host_input|ime_dialog|lru_cache|resource_tracking|scalar_provenance|resource_materialization|shader_vertex_metadata|archive_file|avplayer_file|virtual_memory_allocation)$"
+          ctest --test-dir _Build/windows --output-on-failure -R "^(audio_out2_port|pad_haptics|controller_settings|host_input|ime_dialog|lru_cache|resource_tracking|scalar_provenance|resource_materialization|shader_vertex_metadata|archive_file|ps5_pkg_archive|avplayer_file|virtual_memory_allocation)$"
 
       - name: Install
-        shell: cmd
+        shell: pwsh
         run: |
           cmake --install _Build/windows --prefix _Build/windows/install
+          Copy-Item "_Build/windows/kraken-plugin/ABRJKrakenDecoder.dll" "_Build/windows/install/ABRJKrakenDecoder.dll" -Force
+          New-Item -ItemType Directory -Force "_Build/windows/install/licenses" | Out-Null
+          Copy-Item "licenses/ProsperoPkgTool-MIT.txt" "_Build/windows/install/licenses/ProsperoPkgTool-MIT.txt" -Force
+          if (!(Test-Path "_Build/windows/install/kyty_emulator.exe")) {
+            throw "Kyty emulator executable missing from install tree"
+          }
 
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
@@ -135,6 +164,7 @@ jobs:
           if-no-files-found: error
 
   macos:
+    if: github.event_name != 'pull_request'
     name: Build KytyPS5 (macOS)
     needs: metadata
     runs-on: macos-15
@@ -204,14 +234,14 @@ jobs:
             --target launcher audio_out2_port_tests pad_haptics_tests controller_settings_tests host_input_tests ime_dialog_tests lru_cache_tests virtual_memory_allocation_tests \
               memory_tracker_tests page_manager_tests shader_recompiler_compute_tests \
               resource_tracking_tests scalar_provenance_tests \
-              resource_materialization_tests shader_vertex_metadata_tests archive_file_tests avplayer_file_tests \
+              resource_materialization_tests shader_vertex_metadata_tests archive_file_tests ps5_pkg_archive_tests avplayer_file_tests \
             --parallel
 
       - name: Test
         shell: bash
         run: |
           ctest --test-dir _Build/macos --output-on-failure \
-            -R '^(audio_out2_port|pad_haptics|controller_settings|host_input|ime_dialog|lru_cache|memory_tracker|page_manager|resource_tracking|scalar_provenance|resource_materialization|shader_vertex_metadata|archive_file|avplayer_file|virtual_memory_allocation)$'
+            -R '^(audio_out2_port|pad_haptics|controller_settings|host_input|ime_dialog|lru_cache|memory_tracker|page_manager|resource_tracking|scalar_provenance|resource_materialization|shader_vertex_metadata|archive_file|ps5_pkg_archive|avplayer_file|virtual_memory_allocation)$'
 
       - name: Install
         shell: bash
@@ -291,6 +321,7 @@ jobs:
           if-no-files-found: error
 
   linux:
+    if: github.event_name != 'pull_request'
     name: Build KytyPS5 (Linux)
     needs: metadata
     runs-on: ubuntu-24.04
@@ -389,14 +420,14 @@ jobs:
             --target launcher page_manager_tests memory_tracker_tests \
               audio_out2_port_tests pad_haptics_tests controller_settings_tests host_input_tests ime_dialog_tests lru_cache_tests virtual_memory_allocation_tests \
               resource_tracking_tests scalar_provenance_tests \
-              resource_materialization_tests shader_vertex_metadata_tests archive_file_tests avplayer_file_tests \
+              resource_materialization_tests shader_vertex_metadata_tests archive_file_tests ps5_pkg_archive_tests avplayer_file_tests \
             --parallel
 
       - name: Test
         shell: bash
         run: |
           ctest --test-dir _Build/linux --output-on-failure \
-            -R '^(audio_out2_port|pad_haptics|controller_settings|host_input|ime_dialog|lru_cache|memory_tracker|page_manager|resource_tracking|scalar_provenance|resource_materialization|shader_vertex_metadata|archive_file|avplayer_file|virtual_memory_allocation)$'
+            -R '^(audio_out2_port|pad_haptics|controller_settings|host_input|ime_dialog|lru_cache|memory_tracker|page_manager|resource_tracking|scalar_provenance|resource_materialization|shader_vertex_metadata|archive_file|ps5_pkg_archive|avplayer_file|virtual_memory_allocation)$'
 
       - name: Install
         shell: bash
