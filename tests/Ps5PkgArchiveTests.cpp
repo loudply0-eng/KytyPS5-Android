@@ -164,7 +164,7 @@ std::vector<std::uint8_t> make_inner_image() {
     return image;
 }
 
-std::vector<std::uint8_t> make_layout() {
+std::vector<std::uint8_t> make_layout(const bool compressed_eboot = false) {
     // NAPS: two file-index entries, four logical 256 KiB blocks and six
     // CBlock records. U2C begins at 0x22 and CBlocks begin at 0x2c.
     std::vector<std::uint8_t> layout(98, 0);
@@ -193,7 +193,7 @@ std::vector<std::uint8_t> make_layout() {
     // complete verbatim eboot.bin range.
     put_le64(layout, 44, 1ull << 18);
     put_le64(layout, 44 + 4 * 9, 0);
-    put_le64(layout, 44 + 5 * 9, eboot.size());
+    put_le64(layout, 44 + 5 * 9, compressed_eboot ? 8 : eboot.size());
     return layout;
 }
 
@@ -277,7 +277,8 @@ std::vector<std::uint8_t> make_cnt_metadata() {
     return cnt;
 }
 
-std::vector<std::uint8_t> make_complete_naps_fih() {
+std::vector<std::uint8_t> make_complete_naps_fih(
+    const bool compressed_eboot = false) {
     constexpr std::size_t block_size = 0x10000;
     constexpr std::size_t pfs_offset = 0x10000;
     constexpr std::size_t pfs_size = 24 * block_size;
@@ -295,7 +296,7 @@ std::vector<std::uint8_t> make_complete_naps_fih() {
     const auto cnt_size = cnt.size();
 
     const auto inner_image = make_inner_image();
-    const auto layout = make_layout();
+    const auto layout = make_layout(compressed_eboot);
     require(inner_image.size() == inner_image_size,
             "NAPS fixture inner image has four 256 KiB blocks");
 
@@ -510,6 +511,11 @@ void test_kyty_archive_registry_reads_original_pkg() {
     require(Common::IsSupportedArchive(invalid_pkg.path()) &&
                 Common::OpenArchive(invalid_pkg.path()) == nullptr,
             "extension alone never makes an invalid file a readable PS5 package");
+
+    TemporaryPackage compressed_pkg(make_complete_naps_fih(true));
+    require(Common::IsSupportedArchive(compressed_pkg.path()) &&
+                Common::OpenArchive(compressed_pkg.path()) == nullptr,
+            "do not expose a Play candidate when any app0 file needs an unavailable NAPS decoder");
 }
 
 void test_mount_uroot_and_read_eboot() {
