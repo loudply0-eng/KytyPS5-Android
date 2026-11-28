@@ -17,6 +17,17 @@ file(GLOB abrj_package_headers CONFIGURE_DEPENDS
 list(APPEND common_src ${abrj_package_src})
 list(APPEND common_headers ${abrj_package_headers})
 
+# The Android NDK disables C++ exceptions by default. The read-only PKG
+# parser uses exceptions internally for bounded validation; enable them only
+# for these isolated package-reader translation units, not the whole emulator.
+if(KYTY_ANDROID)
+	set_source_files_properties(
+		${abrj_package_src}
+		"${CMAKE_CURRENT_SOURCE_DIR}/ps5PkgArchive.cpp"
+		PROPERTIES COMPILE_OPTIONS "-fexceptions"
+	)
+endif()
+
 
 if(KYTY_CLANG_CL)
 	set_source_files_properties(${common_src} PROPERTIES COMPILE_FLAGS "-Wno-pragma-pack")
