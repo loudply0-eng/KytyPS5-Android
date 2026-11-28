@@ -53,6 +53,14 @@ public:
     // blocks follow the ordered data-CBlock stream; a compact non-Run index
     // permits direct ordinal seeks without reading earlier payload blocks.
     // This path is distinct from read_logical_at(), which serves metadata.
+    // Checks all data CBlocks for one application file using layout metadata
+    // only. Returns false when any range requires the injected Kraken decoder
+    // or cannot be mapped as a complete verbatim range. No file payload bytes
+    // are read by this preflight.
+    [[nodiscard]] bool can_read_file_without_decoder(
+        std::uint64_t file_logical_offset,
+        std::uint64_t file_size) const;
+
     [[nodiscard]] std::size_t read_file_at(
         std::uint64_t file_logical_offset,
         std::uint64_t file_size,
