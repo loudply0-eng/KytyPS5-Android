@@ -97,6 +97,11 @@ class GameLibraryTest {
         assertEquals("ZArchive", GameLibrary.imageLabel(File("a.zar")))
         assertEquals("exFAT image", GameLibrary.imageLabel(File("a.EXFAT")))
         assertEquals("exFAT disk image", GameLibrary.imageLabel(File("a.img")))
+        assertEquals("PS5 PKG/FPKG · compatibility check", GameLibrary.imageLabel(File("a.pkg")))
+        assertEquals("PS5 PKG/FPKG · compatibility check", GameLibrary.imageLabel(File("a.FPKG")))
+        assertTrue(GameLibrary.isPkgFile(File("a.pkg")))
+        assertTrue(GameLibrary.isPkgFile(File("a.FPKG")))
+        assertTrue(!GameLibrary.isPkgFile(File("a.zip")))
     }
 
     @Test
@@ -188,7 +193,7 @@ class GameLibraryTest {
         assertEquals(pkg.absolutePath, result.games.single().path)
         assertEquals("PPSA21567", result.games.single().titleId)
         assertTrue(!result.games.single().launchable)
-        assertEquals("PKG metadata • not installable", result.games.single().status)
+        assertEquals("PKG/FPKG metadata • direct-mount compatibility check required", result.games.single().status)
     }
 
 
@@ -213,7 +218,7 @@ class GameLibraryTest {
         assertEquals("UP0001-PPSA00001_00-ABCDEFGHIJKLMNOP", game.contentId)
         assertEquals(pkg.absolutePath, game.path)
         assertTrue(!game.launchable)
-        assertEquals("PKG metadata • not installable", game.status)
+        assertEquals("PKG/FPKG metadata • direct-mount compatibility check required", game.status)
     }
 
     @Test
