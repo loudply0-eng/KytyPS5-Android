@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <OutputType>Library</OutputType>
-    <AssemblyName>KytyKrakenDecoder</AssemblyName>
+    <AssemblyName>ABRJKrakenDecoder</AssemblyName>
     <RootNamespace>KytyKraken</RootNamespace>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ImplicitUsings>enable</ImplicitUsings>
