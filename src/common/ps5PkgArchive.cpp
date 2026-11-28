@@ -1,4 +1,5 @@
 #include "common/ps5PkgArchive.h"
+#include "common/nativeKrakenDecoder.h"
 
 #include "abrj/byte_source.hpp"
 #include "abrj/naps_application_filesystem.hpp"
@@ -223,7 +224,8 @@ std::shared_ptr<ArchiveReader> OpenPs5PkgArchive(
 
     try {
         auto source = std::make_shared<abrj::ReadOnlyFileByteSource>(path);
-        auto mounted = abrj::mount_naps_application_package(source);
+        auto mounted = abrj::mount_naps_application_package(
+            source, CreateNativeKrakenDecoder());
         // Do not expose a Play candidate unless every application file can be
         // served by the currently configured decoder. This is a metadata-only
         // CBlock preflight and avoids discovering compressed assets only after

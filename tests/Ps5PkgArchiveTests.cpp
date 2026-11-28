@@ -531,6 +531,26 @@ void test_kraken_codec_flags_follow_even_odd_selectors() {
             "do not leak selector bit zero or adjacent NAPS fields into Kraken flags");
 }
 
+#if defined(_WIN32)
+void test_native_kraken_decoder_plugin_and_raw_entropy_vector() {
+    auto decoder = Common::CreateNativeKrakenDecoder();
+    require(decoder != nullptr,
+            "load the NativeAOT Kraken decoder beside the Windows test executable");
+
+    constexpr std::array<std::uint8_t, 10> encoded{
+        0x80, 0x08, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88
+    };
+    constexpr std::array<std::uint8_t, 8> expected{
+        0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88
+    };
+    std::array<std::uint8_t, 8> decoded{};
+    require(decoder->decode_kraken_block(encoded, 0, 0, decoded),
+            "decode a known-answer raw/memcpy Kraken entropy block through the native ABI");
+    require(decoded == expected,
+            "native Kraken decoder returns exact bytes for the known-answer vector");
+}
+#endif
+
 void test_mount_uroot_and_read_eboot() {
     auto image = std::make_shared<MemoryByteSource>(make_inner_image());
     auto layout = std::make_shared<MemoryByteSource>(make_layout());

@@ -27,7 +27,7 @@ FIH/NAPS/CNT readers can mount:
 
 - structurally valid, readable debug FIH/NAPS layouts;
 - unencrypted CNT entries;
-- NAPS data ranges that can be read by the current raw/stored-block path.
+- raw/stored NAPS ranges plus Kraken sub-blocks handled by the bundled Windows NativeAOT decoder. The decoder supports raw/memcpy and Huffman array types 2/4; TANS, RLE, recursive and other unsupported modes fail closed.
 
 Retail/encrypted PFS data is rejected. Kraken-compressed or partial-verbatim NAPS application blocks that need
 a decoder are rejected by the full-tree preflight because no verified

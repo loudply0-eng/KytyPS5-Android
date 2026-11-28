@@ -44,6 +44,27 @@ jobs:
       - name: Setup Visual Studio environment
         uses: ilammy/msvc-dev-cmd@v1
 
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Build native Kraken decoder plugin
+        shell: pwsh
+        run: |
+          dotnet publish native/kraken/KytyKrakenDecoder.csproj `
+            --configuration Release `
+            --runtime win-x64 `
+            --self-contained true `
+            -p:NativeLib=Shared `
+            -p:PublishAot=true `
+            --output _Build/windows/kraken-plugin
+          $plugin = "_Build/windows/kraken-plugin/KytyKrakenDecoder.dll"
+          if (!(Test-Path $plugin)) {
+            throw "NativeAOT Kraken decoder DLL was not produced: $plugin"
+          }
+          Copy-Item $plugin "_Build/windows/KytyKrakenDecoder.dll" -Force
+
       - name: Locate vcpkg
         id: vcpkg
         shell: pwsh
@@ -125,9 +146,13 @@ jobs:
           ctest --test-dir _Build/windows --output-on-failure -R "^(audio_out2_port|pad_haptics|controller_settings|host_input|ime_dialog|lru_cache|resource_tracking|scalar_provenance|resource_materialization|shader_vertex_metadata|archive_file|ps5_pkg_archive|avplayer_file|virtual_memory_allocation)$"
 
       - name: Install
-        shell: cmd
+        shell: pwsh
         run: |
           cmake --install _Build/windows --prefix _Build/windows/install
+          Copy-Item "_Build/windows/kraken-plugin/KytyKrakenDecoder.dll" "_Build/windows/install/KytyKrakenDecoder.dll" -Force
+          if (!(Test-Path "_Build/windows/install/kyty_emulator.exe")) {
+            throw "Kyty emulator executable missing from install tree"
+          }
 
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
