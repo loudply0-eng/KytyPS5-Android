@@ -10,7 +10,8 @@ contract already used by the launcher and guest filesystem:
 - mounts the readable FIH/NAPS application tree and unencrypted CNT metadata;
 - exposes the virtual application root through archive paths;
 - serves file ranges from the original package for `/app0`;
-- requires a non-empty root `eboot.bin` (up to 512 MiB), accepts only ELF or known SELF magic, and streams the complete executable through a 1 MiB scratch buffer before Kyty exposes the archive as a game.
+- requires a non-empty root `eboot.bin` (up to 512 MiB), accepts only ELF or known SELF magic, and streams the complete executable through a 1 MiB scratch buffer;
+- preflights every indexed application file's NAPS block map without reading its payload. If any file requires a Kraken decoder that is not present, the archive is rejected before the launcher lists a game or enables Play.
 
 The existing desktop launcher scans supported archives, reads
 `sce_sys/param.json` and `sce_sys/icon0.png` when available, creates the game
@@ -28,9 +29,11 @@ FIH/NAPS/CNT readers can mount:
 - unencrypted CNT entries;
 - NAPS data ranges that can be read by the current raw/stored-block path.
 
-Retail/encrypted PFS data is rejected. Kraken-compressed NAPS blocks that need
-a decoder are rejected because no verified NAPS-compatible decoder is bundled
-in this change. Kyty's current SELF loader also rejects compressed SELF segment
+Retail/encrypted PFS data is rejected. Kraken-compressed or partial-verbatim NAPS application blocks that need
+a decoder are rejected by the full-tree preflight because no verified
+NAPS-compatible decoder is bundled in this change. The scanner reads only the
+NAPS layout metadata for this check; it does not stream every game asset or
+create an extracted copy. Kyty's current SELF loader also rejects compressed SELF segment
 payloads; uncompressed SELF structures are recognized by the loader, but this
 PR does not independently validate every SELF segment before the Play action. Other PKG/LIH variants, protected-key acquisition, DRM
 circumvention, package installation, patch merging and SELF decryption are
@@ -48,5 +51,6 @@ is not a real-game boot test.
 
 The Windows desktop workflow is configured to run for pull requests targeting
 `android-boot-wip`. The PR build compiles the launcher and PKG archive test,
-then runs the PKG test. macOS and Linux release builds remain manual-only in
-this PR workflow path.
+then runs the PKG test. The synthetic test also verifies that a package whose
+application file range is compressed is refused when no decoder is installed.
+macOS and Linux release builds remain manual-only in this PR workflow path.
