@@ -241,7 +241,8 @@ std::vector<std::uint8_t> make_cnt_metadata() {
     std::string names(1, static_cast<char>(0));
     names += "param.json";
     names.push_back(static_cast<char>(0));
-    const std::string param_json = "{}";
+    const std::string param_json =
+        R"({"titleId":"PPSA00000","contentVersion":"01.00","localizedParameters":{"defaultLanguage":"en-US","en-US":{"titleName":"ABRJ PKG Fixture"}}})";
     const auto body_size = names.size() + param_json.size();
 
     std::vector<std::uint8_t> cnt(body_offset + body_size, 0);
@@ -476,11 +477,16 @@ void test_kyty_archive_registry_reads_original_pkg() {
     Common::File param(root / "sce_sys" / "param.json", Common::File::Mode::Read);
     require(!param.IsInvalid(),
             "Kyty exposes CNT-backed sce_sys/param.json in the same virtual app0 tree");
-    std::array<char, 2> json{};
-    std::uint32_t json_read = 0;
-    param.Read(json.data(), static_cast<std::uint32_t>(json.size()), &json_read);
-    require(json_read == json.size() && json[0] == '{' && json[1] == '}',
-            "Kyty reads unencrypted CNT metadata through Common::File");
+    const auto json = param.ReadWholeBuffer();
+    const std::string_view json_text(
+        reinterpret_cast<const char*>(json.data()), json.size());
+    require(json_text.find(R"("titleId":"PPSA00000")") !=
+                std::string_view::npos &&
+                json_text.find(R"("titleName":"ABRJ PKG Fixture")") !=
+                std::string_view::npos &&
+                json_text.find(R"("contentVersion":"01.00")") !=
+                std::string_view::npos,
+            "Kyty reads complete CNT title metadata for game-library identification");
 
     const auto entries = Common::File::GetDirEntries(root);
     require(std::any_of(entries.begin(), entries.end(), [](const auto& entry) {
