@@ -522,6 +522,15 @@ void test_kyty_archive_registry_reads_original_pkg() {
             "do not expose a Play candidate when any app0 file needs an unavailable NAPS decoder");
 }
 
+void test_kraken_codec_flags_follow_even_odd_selectors() {
+    require(abrj::naps_kraken_codec_flags(0x06, 0x06) == 0x33,
+            "map Even/Odd selector bits 1 and 2 to both Kraken sub-chunk flags");
+    require(abrj::naps_kraken_codec_flags(0x04, 0x02) == 0x12,
+            "map each sub-chunk selector independently into its flag nibble");
+    require(abrj::naps_kraken_codec_flags(0x01, 0x01) == 0,
+            "do not leak selector bit zero or adjacent NAPS fields into Kraken flags");
+}
+
 void test_mount_uroot_and_read_eboot() {
     auto image = std::make_shared<MemoryByteSource>(make_inner_image());
     auto layout = std::make_shared<MemoryByteSource>(make_layout());
@@ -568,6 +577,7 @@ void test_mount_uroot_and_read_eboot() {
 } // namespace
 
 int main() {
+    test_kraken_codec_flags_follow_even_odd_selectors();
     test_complete_fih_to_app0_mount();
     test_kyty_archive_registry_reads_original_pkg();
     test_mount_uroot_and_read_eboot();

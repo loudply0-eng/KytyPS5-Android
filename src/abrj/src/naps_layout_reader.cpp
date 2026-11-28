@@ -145,9 +145,10 @@ std::uint32_t NapsLayoutReader::CBlock::even_length() const noexcept {
     return static_cast<std::uint32_t>(((bits >> 37) & 0x3ffff) / 2 + 1);
 }
 
-std::uint8_t NapsLayoutReader::CBlock::predictor_flags() const noexcept {
-    return static_cast<std::uint8_t>(
-        ((bits >> 56) & 0x07) | (((bits >> 59) & 0x07) << 4));
+std::uint8_t NapsLayoutReader::CBlock::codec_flags() const noexcept {
+    const auto even_selector = static_cast<std::uint8_t>((bits >> 55) & 0x07);
+    const auto odd_selector = static_cast<std::uint8_t>((bits >> 58) & 0x07);
+    return naps_kraken_codec_flags(even_selector, odd_selector);
 }
 
 std::uint64_t NapsLayoutReader::CBlock::run_start() const noexcept {
@@ -580,7 +581,7 @@ std::vector<std::uint8_t> NapsLayoutReader::decode_cblock(
         naps_error("NAPS EvenLength exceeds the stored CBlock payload.");
     }
     if (!decoder_->decode_kraken_block(
-            encoded, record.predictor_flags(), even_length, output)) {
+            encoded, record.codec_flags(), even_length, output)) {
         naps_error("verified Kraken decoder rejected a compressed CBlock.");
     }
     return output;

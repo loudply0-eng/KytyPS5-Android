@@ -15,6 +15,17 @@
 
 namespace abrj {
 
+// NAPS STD CBlockInfo records contain 3-bit Even and Odd codec selectors.
+// The Kraken stream flags use selector bits 1 and 2; bit 0 is not part of
+// the decoder's sub-chunk mode. Keep this mapping explicit and unit-tested.
+[[nodiscard]] constexpr std::uint8_t naps_kraken_codec_flags(
+    const std::uint8_t even_selector,
+    const std::uint8_t odd_selector) noexcept {
+    return static_cast<std::uint8_t>(
+        ((even_selector & 0x06u) >> 1) |
+        ((odd_selector & 0x06u) << 3));
+}
+
 // Optional adapter for a legally available, verified Kraken/Oodle decoder.
 // No proprietary decoder is bundled by ABRJ. The provider must fill exactly
 // the requested logical block/segment (up to 256 KiB) or return false.
@@ -25,7 +36,7 @@ public:
     virtual ~INapsBlockDecoder() = default;
     [[nodiscard]] virtual bool decode_kraken_block(
         std::span<const std::uint8_t> encoded,
-        std::uint8_t predictor_flags,
+        std::uint8_t codec_flags,
         std::uint32_t even_length,
         std::span<std::uint8_t> decoded_output) const = 0;
 };
@@ -86,7 +97,7 @@ private:
         [[nodiscard]] std::uint32_t c_offset() const noexcept;
         [[nodiscard]] std::uint32_t u_offset() const noexcept;
         [[nodiscard]] std::uint32_t even_length() const noexcept;
-        [[nodiscard]] std::uint8_t predictor_flags() const noexcept;
+        [[nodiscard]] std::uint8_t codec_flags() const noexcept;
         [[nodiscard]] std::uint64_t run_start() const noexcept;
         [[nodiscard]] std::uint64_t tweak() const noexcept;
         [[nodiscard]] std::uint64_t high_base() const noexcept;
