@@ -1,5 +1,6 @@
 package com.kytyps5.android.library
 
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.file.Files
@@ -104,18 +105,28 @@ class PfsImageReaderTest {
     }
 
     @Test
-    fun readsFileUsingDoubleIndirectBlockPointersAndCachesPointerPages() {
+    fun streamsDoubleIndirectFileWithoutFileSizedBufferAndCachesPointerPages() {
         val file = buildPfsWithDoubleIndirect()
         val source = CountingPfsImageSource(file.readBytes())
         PfsImageReader.open(source)?.use { reader ->
-            val bytes = reader.readFile("sce_sys/large.bin", maxBytes = 5L * 1024L * 1024L)
-            assertNotNull(bytes)
-            assertEquals((1037L * 0x1000L).toInt(), bytes!!.size)
-            assertEquals(1.toByte(), bytes[0])
-            assertEquals(12.toByte(), bytes[(11L * 0x1000L).toInt()])
-            assertEquals(13.toByte(), bytes[(12L * 0x1000L).toInt()])
-            assertEquals(76.toByte(), bytes[(1035L * 0x1000L).toInt()])
-            assertEquals(77.toByte(), bytes[(1036L * 0x1000L).toInt()])
+            val streamed = ByteArrayOutputStream()
+            val copied = reader.copyFileTo(
+                "sce_sys/large.bin",
+                streamed,
+                maxBytes = 5L * 1024L * 1024L,
+            )
+            assertEquals(1037L * 0x1000L, copied)
+            val streamedBytes = streamed.toByteArray()
+            assertEquals((1037L * 0x1000L).toInt(), streamedBytes.size)
+            assertEquals(1.toByte(), streamedBytes[0])
+            assertEquals(12.toByte(), streamedBytes[(11L * 0x1000L).toInt()])
+            assertEquals(13.toByte(), streamedBytes[(12L * 0x1000L).toInt()])
+            assertEquals(76.toByte(), streamedBytes[(1035L * 0x1000L).toInt()])
+            assertEquals(77.toByte(), streamedBytes[(1036L * 0x1000L).toInt()])
+
+            // The bounded small-file API remains byte-identical for files within its limit.
+            val buffered = reader.readFile("sce_sys/large.bin", maxBytes = 5L * 1024L * 1024L)
+            assertArrayEquals(streamedBytes, buffered)
         } ?: throw AssertionError("Expected supported PFS image")
 
         // Three pointer pages are needed (single-, double-indirect root and leaf).

@@ -3,6 +3,7 @@ package com.kytyps5.android.library
 import java.io.Closeable
 import java.io.File
 import java.io.IOException
+import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 import java.nio.charset.StandardCharsets
@@ -71,6 +72,39 @@ class PfsImageReader private constructor(
         } catch (_: IOException) {
             null
         } catch (_: SecurityException) {
+            null
+        }
+    }
+
+    /**
+     * Streams one uncompressed file to a caller-owned output without allocating a file-sized
+     * ByteArray. [maxBytes] is mandatory so callers choose an explicit extraction bound.
+     *
+     * Returns the exact byte count on success, or null on an unsupported/corrupt read.
+     * A failure can occur after earlier chunks were written; callers must write to a temporary
+     * destination and discard it unless this method returns the entry's full size.
+     */
+    fun copyFileTo(path: String, output: OutputStream, maxBytes: Long): Long? {
+        return try {
+            if (path.isBlank() || path.startsWith('/') || path.contains('\\') || maxBytes < 0L) {
+                return null
+            }
+            val normalized = path.split('/').filter { it.isNotEmpty() }
+            if (normalized.isEmpty() || normalized.any { it == "." || it == ".." }) return null
+            val canonical = normalized.joinToString("/")
+            val entry = listEntries()?.firstOrNull {
+                !it.directory && samePath(it.path, canonical)
+            } ?: return null
+            if (entry.compressed || entry.size < 0L || entry.size > maxBytes) return null
+            val inode = readInode(entry.inode) ?: return null
+            if ((inode.mode and INODE_MODE_FILE) == 0) return null
+            if (!writeInodeData(inode, entry.size, maxBytes, output)) return null
+            entry.size
+        } catch (_: IOException) {
+            null
+        } catch (_: SecurityException) {
+            null
+        } catch (_: ArithmeticException) {
             null
         }
     }
@@ -217,6 +251,78 @@ class PfsImageReader private constructor(
             logicalBlock++
         }
         return out
+    }
+
+    /**
+     * Streams plain file contents in bounded chunks. Pointer validation and the existing
+     * indirect-page LRU are shared with the read-only small-file path.
+     */
+    private fun writeInodeData(
+        inode: PfsInode,
+        size: Long,
+        maxBytes: Long,
+        output: OutputStream,
+    ): Boolean {
+        if (inode.compressed || size < 0L || size > maxBytes) return false
+        if (size == 0L) return true
+
+        val blockSize = superblock.blockSize
+        if (blockSize <= 0L) return false
+        val blockCount = size / blockSize + if (size % blockSize == 0L) 0L else 1L
+        if (inode.blocks < blockCount || blockCount > MAX_STREAMED_DATA_BLOCKS) return false
+
+        val pointersPerBlock = blockSize / 4L
+        val firstDataBlock = 1L + superblock.inodeBlockCount
+        val dataBlockLimit = firstDataBlock + superblock.dataBlockCount
+        var remaining = size
+        var logicalBlock = 0L
+
+        while (logicalBlock < blockCount) {
+            val blockNumber = resolveDataBlockPointer(
+                inode = inode,
+                logicalBlock = logicalBlock,
+                pointersPerBlock = pointersPerBlock,
+                firstDataBlock = firstDataBlock,
+                dataBlockLimit = dataBlockLimit,
+            ) ?: return false
+            if (blockNumber < firstDataBlock || blockNumber >= dataBlockLimit ||
+                blockNumber >= segmentSize / blockSize
+            ) return false
+
+            val relativeBlockOffset = try {
+                Math.multiplyExact(blockNumber, blockSize)
+            } catch (_: ArithmeticException) {
+                return false
+            }
+            val blockBytes = minOf(blockSize, remaining)
+            if (!rangeFits(relativeBlockOffset, blockBytes, segmentSize)) return false
+            val absoluteBlockOffset = try {
+                Math.addExact(segmentOffset, relativeBlockOffset)
+            } catch (_: ArithmeticException) {
+                return false
+            }
+
+            var blockBytesWritten = 0L
+            while (blockBytesWritten < blockBytes) {
+                val chunkSize = minOf(
+                    MAX_SOURCE_READ_BYTES.toLong(),
+                    blockBytes - blockBytesWritten,
+                ).toInt()
+                val absoluteChunkOffset = try {
+                    Math.addExact(absoluteBlockOffset, blockBytesWritten)
+                } catch (_: ArithmeticException) {
+                    return false
+                }
+                val bytes = readBytes(absoluteChunkOffset, chunkSize) ?: return false
+                if (bytes.size != chunkSize) return false
+                output.write(bytes)
+                blockBytesWritten += chunkSize.toLong()
+            }
+
+            remaining -= blockBytes
+            logicalBlock++
+        }
+        return remaining == 0L
     }
 
     /**
@@ -385,6 +491,7 @@ class PfsImageReader private constructor(
         private const val MAX_DIRECTORY_BYTES = 16L * 1024L * 1024L
         private const val DEFAULT_MAX_FILE_BYTES = 32L * 1024L * 1024L
         private const val MAX_SOURCE_READ_BYTES = 1024 * 1024
+        private const val MAX_STREAMED_DATA_BLOCKS = 1_000_000L
         private const val MAX_CACHED_POINTER_BLOCK_BYTES = 1024L * 1024L
         private const val MAX_INDIRECT_POINTER_CACHE_BYTES = 4L * 1024L * 1024L
 
