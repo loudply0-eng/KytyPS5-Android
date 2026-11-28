@@ -252,8 +252,6 @@ NapsOuterPackageView open_naps_outer_package(
     if (pfs_image.size == 0 || pfs_image.size > volume_bytes) {
         naps_error("nested PFS image size exceeds the declared outer volume.");
     }
-    const auto superblock_relative =
-        container.metadata.superblock_offset - container.metadata.pfs_offset;
     if (pfs_image.size > superblock_relative) {
         naps_error("data-first pfs_image.dat overlaps the outer PFS superblock and inode metadata.");
     }
