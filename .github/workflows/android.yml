@@ -125,7 +125,8 @@ jobs:
         run: |
           set -Eeuo pipefail
           ccache --max-size=3G
-          ninja -C _Build/android kyty_emulator
+          ninja -C _Build/android kyty_emulator ps5_pkg_archive_tests
+          test -s _Build/android/ps5_pkg_archive_tests
           ccache --show-stats
 
       - name: Stage native libraries

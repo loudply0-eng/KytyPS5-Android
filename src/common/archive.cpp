@@ -1,6 +1,7 @@
 #include "common/archive.h"
 
 #include "common/archiveReader.h"
+#include "common/ps5PkgArchive.h"
 #include "common/exfatImage.h"
 #include "common/stringUtils.h"
 
@@ -85,6 +86,8 @@ constexpr ArchiveFormat Formats[] = {
     {".zar", OpenZArchive, nullptr},
     {".exfat", OpenExfatImage, nullptr},
     {".img", OpenExfatImage, IsExfatImageFile},
+    {".pkg", OpenPs5PkgArchive, nullptr},
+    {".fpkg", OpenPs5PkgArchive, nullptr},
 };
 using NativeView                  = std::basic_string_view<std::filesystem::path::value_type>;
 
