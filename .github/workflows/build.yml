@@ -4,6 +4,8 @@ name: Build and Release KytyPS5
 # only on demand.
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [android-boot-wip]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -135,6 +137,7 @@ jobs:
           if-no-files-found: error
 
   macos:
+    if: github.event_name != 'pull_request'
     name: Build KytyPS5 (macOS)
     needs: metadata
     runs-on: macos-15
@@ -291,6 +294,7 @@ jobs:
           if-no-files-found: error
 
   linux:
+    if: github.event_name != 'pull_request'
     name: Build KytyPS5 (Linux)
     needs: metadata
     runs-on: ubuntu-24.04
