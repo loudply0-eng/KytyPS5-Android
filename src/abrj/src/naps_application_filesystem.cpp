@@ -440,6 +440,18 @@ std::size_t NapsApplicationFilesystem::read_at(
     return obtained;
 }
 
+void NapsApplicationFilesystem::require_directly_readable_files() const {
+    for (const auto& [path, entry] : entries_) {
+        if (entry.info.kind != PackageEntryKind::File) continue;
+        if (!logical_image_->can_read_file_without_decoder(
+                entry.logical_offset, entry.info.size)) {
+            throw PackageFilesystemError(
+                "NAPS application file requires a verified block decoder: " +
+                path);
+        }
+    }
+}
+
 NapsApplicationMount mount_naps_application_package(
     std::shared_ptr<const IReadOnlyByteSource> package,
     std::shared_ptr<const INapsBlockDecoder> decoder) {
