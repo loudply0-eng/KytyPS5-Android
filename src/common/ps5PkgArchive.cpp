@@ -145,43 +145,51 @@ public:
     }
 
     std::optional<Entry> Find(std::string_view member) override {
-        if (!abrj::is_safe_package_relative_path(member, true)) {
+        try {
+            if (!abrj::is_safe_package_relative_path(member, true)) {
+                return {};
+            }
+            const auto found = m_entries_by_path.find(FoldAscii(member));
+            if (found == m_entries_by_path.end()) {
+                return {};
+            }
+            const auto& entry = found->second;
+            return Entry{
+                entry.id,
+                entry.kind == abrj::PackageEntryKind::File ? entry.size : 0,
+                entry.kind == abrj::PackageEntryKind::File
+            };
+        } catch (...) {
             return {};
         }
-        const auto found = m_entries_by_path.find(FoldAscii(member));
-        if (found == m_entries_by_path.end()) {
-            return {};
-        }
-        const auto& entry = found->second;
-        return Entry{
-            entry.id,
-            entry.kind == abrj::PackageEntryKind::File ? entry.size : 0,
-            entry.kind == abrj::PackageEntryKind::File
-        };
     }
 
     std::vector<ArchiveDirEntry> List(std::string_view member) override {
-        if (!abrj::is_safe_package_relative_path(member, true)) {
-            return {};
-        }
-        const auto found = m_entries_by_path.find(FoldAscii(member));
-        if (found == m_entries_by_path.end() ||
-            found->second.kind != abrj::PackageEntryKind::Directory) {
-            return {};
-        }
+        try {
+            if (!abrj::is_safe_package_relative_path(member, true)) {
+                return {};
+            }
+            const auto found = m_entries_by_path.find(FoldAscii(member));
+            if (found == m_entries_by_path.end() ||
+                found->second.kind != abrj::PackageEntryKind::Directory) {
+                return {};
+            }
 
-        std::vector<ArchiveDirEntry> result;
-        for (const auto& child : m_filesystem->list(found->second.path)) {
-            const auto separator = child.path.find_last_of('/');
-            const auto name = separator == std::string::npos
-                ? child.path
-                : child.path.substr(separator + 1);
-            result.push_back({
-                name,
-                child.kind == abrj::PackageEntryKind::File
-            });
+            std::vector<ArchiveDirEntry> result;
+            for (const auto& child : m_filesystem->list(found->second.path)) {
+                const auto separator = child.path.find_last_of('/');
+                const auto name = separator == std::string::npos
+                    ? child.path
+                    : child.path.substr(separator + 1);
+                result.push_back({
+                    name,
+                    child.kind == abrj::PackageEntryKind::File
+                });
+            }
+            return result;
+        } catch (...) {
+            return {};
         }
-        return result;
     }
 
     uint64_t Read(
