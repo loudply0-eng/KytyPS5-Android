@@ -53,7 +53,7 @@ Java_com_kytyps5_android_library_KrakenNative_nativeApiVersion(
 }
 
 extern "C" JNIEXPORT jbyteArray JNICALL
-Java_com_kytyps5_android_library_KrakenNative_decodeBlock(
+Java_com_kytyps5_android_library_KrakenNative_nativeDecodeBlock(
     JNIEnv* env,
     jobject,
     jbyteArray payload,
