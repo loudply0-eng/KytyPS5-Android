@@ -101,8 +101,8 @@ data class NapsLogicalBlockMap(
     fun readLogicalRange(
         offset: Long,
         length: Int,
-        readRange: (offset: Long, length: Int) -> ByteArray?,
         decodeKraken: ((payload: ByteArray, block: NapsLogicalBlock) -> ByteArray?)? = null,
+        readRange: (offset: Long, length: Int) -> ByteArray?,
     ): ByteArray? {
         if (offset < 0L || length < 0 ||
             length > MAX_LOGICAL_RANGE_BYTES ||
