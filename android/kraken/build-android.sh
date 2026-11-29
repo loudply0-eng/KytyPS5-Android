@@ -43,7 +43,7 @@ test -s "$PLUGIN"
 "$NM" -D --defined-only "$PLUGIN" | grep -F "kyty_kraken_api_version"
 "$NM" -D --defined-only "$PLUGIN" | grep -F "kyty_kraken_decode_block"
 
-"$CXX" -shared -fPIC -O2 -std=c++20 \
+"$CXX" -shared -fPIC -O2 -std=c++20 -static-libstdc++ \
   -Wl,-soname,libkyty_kraken_jni.so \
   "$ROOT/android/kraken/kraken_jni.cpp" \
   -o "$OUTPUT/libkyty_kraken_jni.so"
