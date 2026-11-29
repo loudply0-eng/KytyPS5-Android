@@ -25,6 +25,10 @@ val adrenotoolsHookDir: File = kytyNativeDir.resolve("3rdparty/libadrenotools/sr
 val kytyNativeLibs: Map<String, File> = mapOf(
     "libSDL3.so" to kytyNativeDir.resolve("3rdparty/SDL3/libSDL3.so"),
     "libmain.so" to kytyNativeDir.resolve("libmain.so"),
+    // The optional NativeAOT Kraken decoder and JNI bridge are required by the
+    // current PKG inspector when Kraken-compressed NAPS blocks are encountered.
+    "libkyty_kraken.so" to kytyNativeDir.resolve("libkyty_kraken.so"),
+    "libkyty_kraken_jni.so" to kytyNativeDir.resolve("libkyty_kraken_jni.so"),
 ) + listOf("libhook_impl.so", "libmain_hook.so", "libfile_redirect_hook.so", "libgsl_alloc_hook.so")
     .associateWith { adrenotoolsHookDir.resolve(it) }
 val kytyJniLibsDir: File = layout.projectDirectory.dir("src/main/jniLibs/arm64-v8a").asFile
