@@ -86,6 +86,7 @@ private:
         [[nodiscard]] std::uint32_t c_offset() const noexcept;
         [[nodiscard]] std::uint32_t u_offset() const noexcept;
         [[nodiscard]] std::uint32_t even_length() const noexcept;
+        [[nodiscard]] bool codec_selectors_supported(std::uint32_t logical_length) const noexcept;
         [[nodiscard]] std::uint8_t predictor_flags(std::uint32_t logical_length) const noexcept;
         [[nodiscard]] std::uint8_t kde_predictor() const noexcept;
         [[nodiscard]] std::uint8_t shuffle_index() const noexcept;
