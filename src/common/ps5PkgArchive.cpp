@@ -2,6 +2,7 @@
 
 #include "abrj/byte_source.hpp"
 #include "abrj/naps_application_filesystem.hpp"
+#include "abrj/naps_decoder_provider.hpp"
 #include "abrj/package_filesystem.hpp"
 
 #include <algorithm>
@@ -231,7 +232,8 @@ std::shared_ptr<ArchiveReader> OpenPs5PkgArchive(
 
     try {
         auto source = std::make_shared<abrj::ReadOnlyFileByteSource>(path);
-        auto mounted = abrj::mount_naps_application_package(source);
+        auto mounted = abrj::mount_naps_application_package(
+            source, abrj::make_platform_naps_block_decoder());
         // Do not expose a Play candidate unless every application file can be
         // served by the currently configured decoder. This is a metadata-only
         // CBlock preflight and avoids discovering compressed assets only after
