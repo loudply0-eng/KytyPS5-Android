@@ -476,6 +476,12 @@ add_executable(ps5_pkg_archive_tests EXCLUDE_FROM_ALL
 target_link_libraries(ps5_pkg_archive_tests common)
 target_include_directories(ps5_pkg_archive_tests PRIVATE ${inc_headers})
 
+# The synthetic PKG fixtures exercise bounded parser failures via C++ exceptions.
+# Android NDK disables exceptions by default, so opt in for this test target only.
+if(KYTY_ANDROID)
+	target_compile_options(ps5_pkg_archive_tests PRIVATE -fexceptions)
+endif()
+
 add_executable(exfat_image_tests EXCLUDE_FROM_ALL
 	"${KYTY_TESTS_DIR}/ExfatImageTests.cpp"
 	"${KYTY_SOURCE_DIR}/common/exfatImage.cpp"
