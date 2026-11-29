@@ -627,14 +627,9 @@ object OuterPfsInspector {
      * stream the complete executable through bounded PFS reads without retaining its contents.
      */
     private fun hasReadableEboot(reader: PfsImageReader): Boolean {
-        val capture = PrefixCaptureOutputStream(4)
+        val capture = PrefixCaptureOutputStream(SelfEbootPreflight.MAX_PREFIX_BYTES)
         val size = reader.copyFileTo("eboot.bin", capture, MAX_EBOOT_BYTES) ?: return false
-        if (size < 4L) return false
-        val magic = capture.prefix()
-        val elf = byteArrayOf(0x7f, 'E'.code.toByte(), 'L'.code.toByte(), 'F'.code.toByte())
-        val self = byteArrayOf(0x4f, 0x15, 0x3d, 0x1d)
-        val kernelSelf = byteArrayOf(0x54, 0x14, 0xf5.toByte(), 0xee.toByte())
-        return magic.contentEquals(elf) || magic.contentEquals(self) || magic.contentEquals(kernelSelf)
+        return SelfEbootPreflight.isSupportedEboot(capture.prefix(), size)
     }
 
     fun inspect(file: File, probe: PkgProbeResult): OuterPfsInspectionSummary {
