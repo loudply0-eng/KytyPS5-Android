@@ -404,6 +404,16 @@ data class NapsLogicalBlockMap(
                     (packedCursor > packedImageSize || compressedLength.toLong() > packedImageSize - packedCursor)
                 ) return null
 
+                // Only selectors with a verified mapping to the Kraken/newLZ
+                // codec are accepted. Unknown selector values must not be
+                // silently treated as bare entropy or raw literals.
+                val supportedSelector = { selector: Int ->
+                    selector == 1 || selector in 4..7
+                }
+                if (!supportedSelector(even) ||
+                    (logicalLength > CHUNK_SIZE && !supportedSelector(odd))
+                ) return null
+
                 val codecFlags =
                     (if ((even and 0x04) != 0) 0x02 else 0) or
                     (if ((even and 0x02) != 0) 0x01 else 0) or
