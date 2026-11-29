@@ -11,6 +11,11 @@
     <OptimizationPreference>Size</OptimizationPreference>
     <IlcGenerateStackTraceData>false</IlcGenerateStackTraceData>
   </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../third_party/ProsperoPkgTool-Kraken/KrakenDecoder.cs"
+             Link="Compression/KrakenDecoder.cs" />
+    <Compile Remove="tests/**/*.cs" />
+  </ItemGroup>
   <ItemGroup Condition="$(RuntimeIdentifier.StartsWith('linux-bionic'))">
     <LinkerArg Include="-Wl,--undefined-version" />
   </ItemGroup>
