@@ -4,6 +4,11 @@
 #include "common/abi.h"
 #include "common/common.h"
 
+// Keep host pthread compatibility macros from rewriting the guest kernel ABI declarations.
+#ifdef pthread_attr_getguardsize
+#undef pthread_attr_getguardsize
+#endif
+
 // IWYU pragma: no_include <pthread.h>
 
 extern "C" {

@@ -4,6 +4,8 @@ name: Build and Release KytyPS5
 # only on demand.
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [android-boot-wip]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -115,12 +117,12 @@ jobs:
             audio_out2_port_tests pad_haptics_tests controller_settings_tests host_input_tests ime_dialog_tests lru_cache_tests virtual_memory_allocation_tests ^
             shader_recompiler_compute_tests ^
             resource_tracking_tests scalar_provenance_tests ^
-            resource_materialization_tests shader_vertex_metadata_tests archive_file_tests avplayer_file_tests --parallel
+            resource_materialization_tests shader_vertex_metadata_tests archive_file_tests ps5_pkg_archive_tests avplayer_file_tests --parallel
 
       - name: Test
         shell: cmd
         run: |
-          ctest --test-dir _Build/windows --output-on-failure -R "^(audio_out2_port|pad_haptics|controller_settings|host_input|ime_dialog|lru_cache|resource_tracking|scalar_provenance|resource_materialization|shader_vertex_metadata|archive_file|avplayer_file|virtual_memory_allocation)$"
+          ctest --test-dir _Build/windows --output-on-failure -R "^(audio_out2_port|pad_haptics|controller_settings|host_input|ime_dialog|lru_cache|resource_tracking|scalar_provenance|resource_materialization|shader_vertex_metadata|archive_file|ps5_pkg_archive|avplayer_file|virtual_memory_allocation)$"
 
       - name: Install
         shell: cmd
@@ -135,6 +137,7 @@ jobs:
           if-no-files-found: error
 
   macos:
+    if: github.event_name != 'pull_request'
     name: Build KytyPS5 (macOS)
     needs: metadata
     runs-on: macos-15
@@ -291,6 +294,7 @@ jobs:
           if-no-files-found: error
 
   linux:
+    if: github.event_name != 'pull_request'
     name: Build KytyPS5 (Linux)
     needs: metadata
     runs-on: ubuntu-24.04
