@@ -94,19 +94,15 @@ data class NapsLogicalBlockMap(
     }
 
     /**
-     * Reads a bounded logical byte range without reconstructing the complete image.
-     *
-     * Stored blocks are fetched only for the requested sub-range. Zero holes are synthesized
-     * in memory, and aliases resolve to their earlier source block. Any range intersecting a
-     * Kraken block is rejected because this reader does not decompress payloads.
-     *
-     * The maximum single allocation is 16 MiB. The callback must return exactly the requested
-     * number of packed bytes.
+     * Reads a bounded logical range. Kraken blocks are decoded on demand through the
+     * optional callback; without it the previous fail-closed behaviour is preserved.
+     * The callback receives the complete encoded payload and its NAPS block metadata.
      */
     fun readLogicalRange(
         offset: Long,
         length: Int,
         readRange: (offset: Long, length: Int) -> ByteArray?,
+        decodeKraken: ((payload: ByteArray, block: NapsLogicalBlock) -> ByteArray?)? = null,
     ): ByteArray? {
         if (offset < 0L || length < 0 ||
             length > MAX_LOGICAL_RANGE_BYTES ||
@@ -165,7 +161,23 @@ data class NapsLogicalBlockMap(
                         if (bytes.size != takeBytes) return null
                         bytes.copyInto(output, outputOffset)
                     }
-                    NapsBlockStorage.KRAKEN -> return null
+                    NapsBlockStorage.KRAKEN -> {
+                        if (payloadBlock.sourceOffset < 0L ||
+                            payloadBlock.sourceLength <= 0 ||
+                            sourceEnd > payloadBlock.logicalLength.toLong()
+                        ) return null
+                        val encoded = readRange(
+                            payloadBlock.sourceOffset,
+                            payloadBlock.sourceLength,
+                        ) ?: return null
+                        if (encoded.size != payloadBlock.sourceLength) return null
+                        val decoded = decodeKraken?.invoke(encoded, payloadBlock) ?: return null
+                        if (decoded.size != payloadBlock.logicalLength) return null
+                        val from = sourceDelta.toInt()
+                        val to = Math.addExact(from, takeBytes)
+                        if (from < 0 || to > decoded.size) return null
+                        decoded.copyInto(output, outputOffset, from, to)
+                    }
                     NapsBlockStorage.ALIAS -> return null
                 }
 
@@ -333,7 +345,7 @@ data class NapsLogicalBlockMap(
                 val shuffle = entry.shuffleIndex ?: return null
 
                 // This first implementation does not process alternate key tables or KDE modes.
-                if (run.keyTableIndex != 0 || kde != 0) return null
+                if (run.keyTableIndex != 0 || kde != 0 || shuffle != 0) return null
 
                 logicalStarts += logicalCursor
                 if ((logicalCursor and MODULO_MASK) != logicalModulo.toLong()) return null
