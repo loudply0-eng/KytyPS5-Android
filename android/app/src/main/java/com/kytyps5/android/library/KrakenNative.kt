@@ -40,7 +40,7 @@ internal object KrakenNative {
             outputLength !in 1..MAX_BLOCK_SIZE
         ) return null
         return try {
-            decodeBlockNative(payload, flags, firstChunkCompressedLength, outputLength)
+            nativeDecodeBlock(payload, flags, firstChunkCompressedLength, outputLength)
                 ?.takeIf { it.size == outputLength }
         } catch (_: LinkageError) {
             null
@@ -52,8 +52,7 @@ internal object KrakenNative {
     @JvmName("nativeApiVersion")
     private external fun nativeApiVersion(): Int
 
-    @JvmName("decodeBlock")
-    private external fun decodeBlockNative(
+    private external fun nativeDecodeBlock(
         payload: ByteArray,
         flags: Int,
         firstChunkCompressedLength: Int,
