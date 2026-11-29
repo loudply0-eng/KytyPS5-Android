@@ -214,14 +214,20 @@ struct _pthread_cleanup
 #define pthread_cleanup_pop(E)\
     (*pthread_getclean() = _pthread_cup.next, ((E) ? (_pthread_cup.func((pthread_once_t *)_pthread_cup.arg)) : (void)0));}
 
-/* Windows doesn't have this, so declare it ourselves. */
+/* Windows' UCRT already declares struct timespec in <time.h>. */
+#if !defined(_MSC_VER)
 #ifndef _TIMESPEC_DEFINED
 #define _TIMESPEC_DEFINED
 struct timespec {
   time_t  tv_sec;   /* Seconds */
   long    tv_nsec;  /* Nanoseconds */
 };
+#endif
+#endif
 
+/* Keep the POSIX interval type available when the host CRT does not provide it. */
+#ifndef _ITIMERSPEC_DEFINED
+#define _ITIMERSPEC_DEFINED
 struct itimerspec {
   struct timespec  it_interval;  /* Timer period */
   struct timespec  it_value;     /* Timer expiration */
