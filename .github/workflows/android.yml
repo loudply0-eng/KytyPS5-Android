@@ -94,6 +94,9 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
+      - name: Run Kraken decoder smoke tests
+        run: dotnet run --project android/kraken/tests/KytyKrakenDecoder.Tests.csproj --configuration Release
+
       - name: Build optional ARM64 Kraken decoder and JNI bridge
         env:
           ANDROID_NDK: ${{ env.ANDROID_NDK }}
