@@ -1,5 +1,5 @@
 using System.Runtime.CompilerServices;
-using KytyKraken.Compression;
+using ProsperoPkgTool.Compression;
 
 namespace KytyKraken;
 
