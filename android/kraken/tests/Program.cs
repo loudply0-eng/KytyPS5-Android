@@ -13,7 +13,7 @@ Require(decoded == KrakenDecoder.KrakenDecodeStatus.Success, "raw entropy array 
 Require(output.SequenceEqual("PKG"u8.ToArray()), "raw entropy output must match the source payload");
 
 // Entropy type 1 (TANS) is deliberately unsupported, never treated as raw data.
-byte[] encodedTans = [0x90, 0x01, 0x00, 0x00];
+byte[] encodedTans = [0x90, 0x00, 0x00];
 byte[] tansOutput = new byte[1];
 var tans = KrakenDecoder.DecodeBlock(encodedTans, flags: 0, firstChunkComp: 0, dst: tansOutput);
 Require(tans == KrakenDecoder.KrakenDecodeStatus.UnsupportedEntropy,
