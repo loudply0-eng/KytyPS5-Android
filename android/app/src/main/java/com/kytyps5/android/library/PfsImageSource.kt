@@ -53,7 +53,7 @@ internal class NapsMappedPfsImageSource(
         get() = map.logicalSize
 
     override fun readAt(offset: Long, length: Int): ByteArray? =
-        map.readLogicalRange(offset, length, readPackedRange, decodeKraken)
+        map.readLogicalRange(offset, length, decodeKraken, readPackedRange)
 
     override fun close() {
         // The enclosing OuterPfsPlainReader owns the packed PKG file handle.
