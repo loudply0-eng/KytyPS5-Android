@@ -125,11 +125,26 @@ class OuterPfsPlainReader private constructor(
      * Reads up to 16 MiB from the reconstructed logical inner image without creating a
      * temporary full-size image. Returns null if the requested range needs Kraken decoding.
      */
+    private fun decodeNapsKraken(
+        payload: ByteArray,
+        block: NapsLogicalBlock,
+    ): ByteArray? = KrakenNative.decodeBlock(
+        payload = payload,
+        flags = block.codecFlags,
+        firstChunkCompressedLength = block.firstChunkCompressedLength,
+        outputLength = block.logicalLength,
+    )
+
     fun readNapsLogicalRange(offset: Long, length: Int): ByteArray? {
         val map = readNapsLogicalBlockMap() ?: return null
-        return map.readLogicalRange(offset, length) { sourceOffset, sourceLength ->
-            readPackedImageRegion(sourceOffset, sourceLength)
-        }
+        return map.readLogicalRange(
+            offset = offset,
+            length = length,
+            readRange = { sourceOffset, sourceLength ->
+                readPackedImageRegion(sourceOffset, sourceLength)
+            },
+            decodeKraken = ::decodeNapsKraken,
+        )
     }
 
     /**
@@ -139,9 +154,15 @@ class OuterPfsPlainReader private constructor(
      */
     fun openMappedInnerPfsReader(): PfsImageReader? {
         val map = readNapsLogicalBlockMap() ?: return null
-        return PfsImageReader.open(NapsMappedPfsImageSource(map) { offset, length ->
-            readPackedImageRegion(offset, length)
-        })
+        return PfsImageReader.open(
+            NapsMappedPfsImageSource(
+                map = map,
+                readPackedRange = { offset, length ->
+                    readPackedImageRegion(offset, length)
+                },
+                decodeKraken = ::decodeNapsKraken,
+            ),
+        )
     }
 
     /** Streams a raw-only reconstructed inner image to the caller-owned output stream. */
@@ -569,6 +590,7 @@ data class OuterPfsInspectionSummary(
     val logicalBlockCount: Int? = null,
     val storedBlockCount: Int = 0,
     val krakenBlockCount: Int = 0,
+    val krakenDecoderAvailable: Boolean = false,
     val zeroHoleCount: Int = 0,
     val aliasBlockCount: Int = 0,
     val firstPayloadReadable: Boolean? = null,
@@ -586,7 +608,7 @@ data class OuterPfsInspectionSummary(
     val supportsDirectMount: Boolean
         get() = state == OuterPfsInspectionState.MAPPED &&
             firstPayloadReadable == true &&
-            krakenBlockCount == 0 &&
+            (krakenBlockCount == 0 || krakenDecoderAvailable) &&
             innerPfsFilesUncompressed == true &&
             innerPfsEbootReadable == true
 }
@@ -710,6 +732,8 @@ object OuterPfsInspector {
                 }
 
                 val counts = map.blocks.groupingBy { it.storage }.eachCount()
+                val krakenCount = counts[NapsBlockStorage.KRAKEN] ?: 0
+                val krakenDecoderAvailable = krakenCount > 0 && KrakenNative.isAvailable()
                 OuterPfsInspectionSummary(
                     state = OuterPfsInspectionState.MAPPED,
                     fileNames = names,
@@ -717,7 +741,8 @@ object OuterPfsInspector {
                     logicalImageSize = map.logicalSize,
                     logicalBlockCount = map.blocks.size,
                     storedBlockCount = counts[NapsBlockStorage.STORED] ?: 0,
-                    krakenBlockCount = counts[NapsBlockStorage.KRAKEN] ?: 0,
+                    krakenBlockCount = krakenCount,
+                    krakenDecoderAvailable = krakenDecoderAvailable,
                     zeroHoleCount = counts[NapsBlockStorage.ZERO_HOLE] ?: 0,
                     aliasBlockCount = counts[NapsBlockStorage.ALIAS] ?: 0,
                     firstPayloadReadable = firstPayloadReadable,
