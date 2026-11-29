@@ -25,6 +25,9 @@ void require(const bool condition, const char* message) {
     }
 }
 
+void put_u40(std::vector<std::uint8_t>& bytes, const std::size_t offset,
+             const std::uint64_t value);
+
 void put_be32(std::vector<std::uint8_t>& bytes, const std::size_t offset,
               const std::uint32_t value) {
     bytes[offset] = static_cast<std::uint8_t>(value >> 24);
