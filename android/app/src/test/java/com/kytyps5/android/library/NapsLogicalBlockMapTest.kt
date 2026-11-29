@@ -212,6 +212,26 @@ class NapsLogicalBlockMapTest {
     }
 
     @Test
+    fun rejectsUnknownKrakenEvenAndOddSelectors() {
+        val invalidEven = fixture(
+            logicalLengths = listOf(0x10000),
+            storage = listOf(Storage.KRAKEN),
+            fileStarts = listOf(0L),
+            krakenEven = 2,
+        )
+        assertNull(NapsLogicalBlockMap.parse(invalidEven, 0x200L))
+
+        val invalidOdd = fixture(
+            logicalLengths = listOf(0x40000),
+            storage = listOf(Storage.KRAKEN),
+            fileStarts = listOf(0L),
+            krakenEven = 4,
+            krakenOdd = 2,
+        )
+        assertNull(NapsLogicalBlockMap.parse(invalidOdd, 0x400L))
+    }
+
+    @Test
     fun mapsZeroHoleWithoutReadingPlaceholderBytes() {
         val blob = fixture(
             logicalLengths = listOf(0x10000),
