@@ -57,11 +57,11 @@ class PfsImageReaderTest {
             pageCount = 2,
             fileBoundaries = emptyList(),
         )
-        val source = NapsMappedPfsImageSource(map) { offset, length ->
+        val source = NapsMappedPfsImageSource(map, readPackedRange = { offset, length ->
             if (offset < 0L || length < 0 || offset > bytes.size.toLong() ||
                 length.toLong() > bytes.size.toLong() - offset
             ) null else bytes.copyOfRange(offset.toInt(), offset.toInt() + length)
-        }
+        })
 
         PfsImageReader.open(source)?.use { reader ->
             val entries = reader.listEntries()
