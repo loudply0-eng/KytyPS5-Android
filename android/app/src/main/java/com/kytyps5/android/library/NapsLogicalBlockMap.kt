@@ -162,6 +162,7 @@ data class NapsLogicalBlockMap(
                         bytes.copyInto(output, outputOffset)
                     }
                     NapsBlockStorage.KRAKEN -> {
+                        val decoder = decodeKraken ?: return null
                         if (payloadBlock.sourceOffset < 0L ||
                             payloadBlock.sourceLength <= 0 ||
                             sourceEnd > payloadBlock.logicalLength.toLong()
@@ -171,7 +172,7 @@ data class NapsLogicalBlockMap(
                             payloadBlock.sourceLength,
                         ) ?: return null
                         if (encoded.size != payloadBlock.sourceLength) return null
-                        val decoded = decodeKraken?.invoke(encoded, payloadBlock) ?: return null
+                        val decoded = decoder(encoded, payloadBlock) ?: return null
                         if (decoded.size != payloadBlock.logicalLength) return null
                         val from = sourceDelta.toInt()
                         val to = Math.addExact(from, takeBytes)
