@@ -182,7 +182,7 @@ class NapsLogicalBlockMapTest {
         )!!
         val encoded = ByteArray(0x200)
 
-        assertNull(map.readLogicalRange(0L, 8, { _, _ -> encoded }))
+        assertNull(map.readLogicalRange(0L, 8, readRange = { _, _ -> encoded }))
         assertNull(
             map.readLogicalRange(
                 offset = 0L,
