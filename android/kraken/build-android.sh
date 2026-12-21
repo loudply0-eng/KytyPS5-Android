@@ -30,18 +30,36 @@ rm -f "$OUTPUT/libkyty_kraken.so" "$OUTPUT/libkyty_kraken_jni.so"
 export PATH="$TOOLCHAIN/bin:$PATH"
 export ANDROID_NDK_ROOT="$NDK"
 
+# NativeAOT may publish the assembly-name .so without the Android lib prefix.
+# Stage in a fresh directory so a stale output can never pass the ABI checks.
+PUBLISH_DIR="$(mktemp -d "$OUTPUT/.nativeaot-publish.XXXXXX")"
+trap 'rm -rf -- "$PUBLISH_DIR"' EXIT
 dotnet publish "$ROOT/android/kraken/KytyKrakenNativeAot.csproj" \
   --configuration Release \
   --runtime linux-bionic-arm64 \
-  --output "$OUTPUT" \
+  --output "$PUBLISH_DIR" \
   -p:DisableUnsupportedError=true \
   -p:PublishAotUsingRuntimePack=true
 
+candidates=()
+for candidate in "$PUBLISH_DIR/kyty_kraken.so" "$PUBLISH_DIR/libkyty_kraken.so"; do
+  if [[ -f "$candidate" && -s "$candidate" ]]; then
+    candidates+=("$candidate")
+  fi
+done
+if (( ${#candidates[@]} != 1 )); then
+  echo "Expected exactly one NativeAOT Kraken shared library; published files:" >&2
+  ls -la "$PUBLISH_DIR" >&2
+  exit 1
+fi
+candidate="${candidates[0]}"
+"$READELF" -h "$candidate" | grep -E 'Machine:[[:space:]]+AArch64'
+"$READELF" -h "$candidate" | grep -E 'Type:[[:space:]]+DYN'
+"$NM" -D --defined-only "$candidate" | grep -E '[[:space:]]kyty_kraken_api_version(@@?[^[:space:]]+)?$'
+"$NM" -D --defined-only "$candidate" | grep -E '[[:space:]]kyty_kraken_decode_block(@@?[^[:space:]]+)?$'
 PLUGIN="$OUTPUT/libkyty_kraken.so"
+cp -- "$candidate" "$PLUGIN"
 test -s "$PLUGIN"
-"$READELF" -h "$PLUGIN" | grep -Eq 'Machine:[[:space:]]+AArch64'
-"$NM" -D --defined-only "$PLUGIN" | grep -F "kyty_kraken_api_version"
-"$NM" -D --defined-only "$PLUGIN" | grep -F "kyty_kraken_decode_block"
 
 "$CXX" -shared -fPIC -O2 -std=c++20 -static-libstdc++ \
   -Wl,-soname,libkyty_kraken_jni.so \
