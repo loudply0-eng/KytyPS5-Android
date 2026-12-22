@@ -64,10 +64,20 @@ test -s "$PLUGIN"
 "$CXX" -shared -fPIC -O2 -std=c++20 -static-libstdc++ \
   -Wl,-soname,libkyty_kraken_jni.so \
   "$ROOT/android/kraken/kraken_jni.cpp" \
-  -o "$OUTPUT/libkyty_kraken_jni.so"
+  -o "$OUTPUT/libkyty_kraken_jni.so" -ldl
 
-"$READELF" -h "$OUTPUT/libkyty_kraken_jni.so" | grep -Eq 'Machine:[[:space:]]+AArch64'
-"$NM" -D --defined-only "$OUTPUT/libkyty_kraken_jni.so" | grep -F "Java_com_kytyps5_android_library_KrakenNative_decodeBlock"
+"$READELF" -h "$OUTPUT/libkyty_kraken_jni.so" | grep -E 'Machine:[[:space:]]+AArch64'
+"$READELF" -h "$OUTPUT/libkyty_kraken_jni.so" | grep -E 'Type:[[:space:]]+DYN'
+"$NM" -D --defined-only "$OUTPUT/libkyty_kraken_jni.so" | grep -E '[[:space:]]Java_com_kytyps5_android_library_KrakenNative_nativeDecodeBlock
+
+printf 'Built ARM64 decoder plug-ins:\n'
+ls -lh "$OUTPUT/libkyty_kraken.so" "$OUTPUT/libkyty_kraken_jni.so"
+
+"$NM" -D --defined-only "$OUTPUT/libkyty_kraken_jni.so" | grep -E '[[:space:]]Java_com_kytyps5_android_library_KrakenNative_nativeApiVersion
+
+printf 'Built ARM64 decoder plug-ins:\n'
+ls -lh "$OUTPUT/libkyty_kraken.so" "$OUTPUT/libkyty_kraken_jni.so"
+
 
 printf 'Built ARM64 decoder plug-ins:\n'
 ls -lh "$OUTPUT/libkyty_kraken.so" "$OUTPUT/libkyty_kraken_jni.so"
