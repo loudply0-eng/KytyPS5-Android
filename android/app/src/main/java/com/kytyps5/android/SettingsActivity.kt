@@ -2,6 +2,8 @@ package com.kytyps5.android
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
+import androidx.core.content.FileProvider
 import android.content.pm.ActivityInfo
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -99,6 +101,9 @@ class SettingsActivity : Activity() {
         }
         root.addView(palette)
 
+        root.addView(section(if (language == "ar") "سجل اللعبة" else "Game diagnostics"))
+        root.addView(actionButton(if (language == "ar") "مشاركة آخر سجل تشغيل" else "Share latest game log") { shareGameLog() })
+
         root.addView(section(if (language == "ar") "دليل الاستخدام" else "User guide"))
         root.addView(actionButton(if (language == "ar") "تعلم استخدام التطبيق والإعدادات" else "Learn the app and its settings") { showBeginnerGuide() })
 
@@ -169,6 +174,30 @@ class SettingsActivity : Activity() {
             }
             .setNegativeButton(tr("Cancel"), null)
             .show()
+    }
+
+    private fun shareGameLog() {
+        val file = GameDiagnosticLog(this).latestFile()
+        if (file == null) {
+            AlertDialog.Builder(this)
+                .setMessage(if (language == "ar") "لا يوجد سجل بعد. حاول تشغيل لعبة أولاً." else "No log yet. Try launching a game first.")
+                .setPositiveButton(tr("OK"), null)
+                .show()
+            return
+        }
+        runCatching {
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(send, if (language == "ar") "مشاركة سجل اللعبة" else "Share game log"))
+        }.onFailure {
+            AlertDialog.Builder(this)
+                .setMessage(if (language == "ar") "تعذرت مشاركة السجل." else "Could not share the log.")
+                .setPositiveButton(tr("OK"), null).show()
+        }
     }
 
     private fun showBeginnerGuide() {
