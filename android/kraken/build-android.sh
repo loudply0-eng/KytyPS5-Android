@@ -68,16 +68,8 @@ test -s "$PLUGIN"
 
 "$READELF" -h "$OUTPUT/libkyty_kraken_jni.so" | grep -E 'Machine:[[:space:]]+AArch64'
 "$READELF" -h "$OUTPUT/libkyty_kraken_jni.so" | grep -E 'Type:[[:space:]]+DYN'
-"$NM" -D --defined-only "$OUTPUT/libkyty_kraken_jni.so" | grep -E '[[:space:]]Java_com_kytyps5_android_library_KrakenNative_nativeDecodeBlock
+"$NM" -D --defined-only "$OUTPUT/libkyty_kraken_jni.so" | grep -E '[[:space:]]Java_com_kytyps5_android_library_KrakenNative_nativeDecodeBlock$'
+"$NM" -D --defined-only "$OUTPUT/libkyty_kraken_jni.so" | grep -E '[[:space:]]Java_com_kytyps5_android_library_KrakenNative_nativeApiVersion$'
 
-printf 'Built ARM64 decoder plug-ins:\n'
-ls -lh "$OUTPUT/libkyty_kraken.so" "$OUTPUT/libkyty_kraken_jni.so"
-
-"$NM" -D --defined-only "$OUTPUT/libkyty_kraken_jni.so" | grep -E '[[:space:]]Java_com_kytyps5_android_library_KrakenNative_nativeApiVersion
-
-printf 'Built ARM64 decoder plug-ins:\n'
-ls -lh "$OUTPUT/libkyty_kraken.so" "$OUTPUT/libkyty_kraken_jni.so"
-
-
-printf 'Built ARM64 decoder plug-ins:\n'
+printf '%s\n' 'Built ARM64 decoder plug-ins:'
 ls -lh "$OUTPUT/libkyty_kraken.so" "$OUTPUT/libkyty_kraken_jni.so"
