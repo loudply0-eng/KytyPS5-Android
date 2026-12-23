@@ -41,9 +41,16 @@ class GameActivity : SDLActivity() {
      */
     override fun loadLibraries() {
         if (!NativeLibrary.isInstalled(this)) {
+            diagnostics.event("native_library_missing")
             throw UnsatisfiedLinkError(NativeLibrary.MISSING_MESSAGE)
         }
-        super.loadLibraries()
+        try {
+            super.loadLibraries()
+            diagnostics.event("native_libraries_loaded")
+        } catch (failure: UnsatisfiedLinkError) {
+            diagnostics.event("native_library_link_error")
+            throw failure
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
