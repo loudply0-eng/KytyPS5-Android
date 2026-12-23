@@ -16,6 +16,7 @@ import org.libsdl.app.SDLActivity
 class GameActivity : SDLActivity() {
 
     private var overlays: GameOverlays? = null
+    private val diagnostics by lazy { GameDiagnosticLog(this) }
 
     /** Launch options of the title's presets that are on (set in onCreate, before SDL asks for the arguments). */
     private var presetLaunch = PresetLaunchArgs.Plan(emptyList(), emptyList())
@@ -46,6 +47,8 @@ class GameActivity : SDLActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        diagnostics.start(intent?.getStringExtra(LaunchArgs.EXTRA_GAME_PATH))
+        diagnostics.event("activity_create")
         // Before super.onCreate: SDL loads the emulator (and Mesa reads TU_DEBUG etc.) from there on.
         GameEnvironment.apply(intent?.getStringArrayExtra(LaunchArgs.EXTRA_ENV))
         // Also before super.onCreate: the game's config presets must be in place when it boots.
@@ -55,6 +58,7 @@ class GameActivity : SDLActivity() {
                 ?: intent?.getStringArrayExtra(LaunchArgs.EXTRA_GAME_ARGS)?.let(LaunchArgs::gamePath),
         )
         super.onCreate(savedInstanceState)
+        diagnostics.event(if (mBrokenLibraries) "native_library_load_failed" else "sdl_activity_created")
         enterImmersiveMode()
         if (!mBrokenLibraries) installOverlays()
     }
@@ -76,10 +80,12 @@ class GameActivity : SDLActivity() {
 
     override fun onResume() {
         super.onResume()
+        diagnostics.event("activity_resumed")
         overlays?.onResume()
     }
 
     override fun onPause() {
+        diagnostics.event("activity_paused")
         overlays?.onPause()
         super.onPause()
     }
