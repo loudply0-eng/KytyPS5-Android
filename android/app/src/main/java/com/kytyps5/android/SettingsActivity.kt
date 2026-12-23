@@ -99,6 +99,9 @@ class SettingsActivity : Activity() {
         }
         root.addView(palette)
 
+        root.addView(section(if (language == "ar") "دليل الاستخدام" else "User guide"))
+        root.addView(actionButton(if (language == "ar") "تعلم استخدام التطبيق والإعدادات" else "Learn the app and its settings") { showBeginnerGuide() })
+
         root.addView(section(tr("About")))
         root.addView(actionButton(tr("App information and changelog")) { showAbout() })
         root.addView(actionButton(tr("Back")) { finish() })
@@ -165,6 +168,49 @@ class SettingsActivity : Activity() {
                 recreate()
             }
             .setNegativeButton(tr("Cancel"), null)
+            .show()
+    }
+
+    private fun showBeginnerGuide() {
+        val arabic = language == "ar"
+        val title = if (arabic) "دليل PS5 Game Hub للمبتدئين" else "PS5 Game Hub beginner guide"
+        val guide = if (arabic) """
+            1. مكتبة الألعاب: اختر مجلد ألعابك ثم انتظر انتهاء الفحص. ظهور اللعبة لا يعني أنها قابلة للتشغيل.
+            
+            2. ملفات PKG وFPKG: يمكن فحص بعض الحزم وقراءة الحزم غير المشفرة المدعومة. الحزم التجارية المشفرة أو صيغ الضغط غير المدعومة قد لا تعمل. لا تفك حماية الألعاب.
+            
+            3. إعدادات الرسوميات: ابدأ بتعريف الجهاز الافتراضي. تغيير تعريف GPU قد يساعد بعض الأجهزة وقد يسبب أعطالاً على أجهزة أخرى.
+            
+            4. الدقة ومقياس العرض: القيم الأقل قد تقلل الحمل الرسومي، لكنها لا تعالج عدم توافق اللعبة مع المحرك.
+            
+            5. اتجاه الشاشة: تلقائي يتبع تدوير الهاتف؛ عمودي أو أفقي يثبت واجهة المكتبة والإعدادات. شاشة اللعب لها إعداد مستقل.
+            
+            6. التحديثات: تحقق من الإصدار الرسمي داخل الإعدادات. لا تثبت APK مجهول المصدر.
+            
+            7. عند فشل لعبة: دوّن اسم اللعبة ونوع الحزمة والخطأ ومرحلة الفشل. لا تشارك مفاتيح التوقيع أو ملفات الترخيص أو بياناتك الخاصة.
+            
+            ملاحظة: هذا محاكي تجريبي؛ نجاح فحص الحزمة أو بناء التطبيق لا يثبت تشغيل ألعاب PS5 التجارية.
+        """.trimIndent() else """
+            1. Library: select your games folder and wait for scanning. A listed game is not necessarily playable.
+            
+            2. PKG/FPKG: some packages can be inspected and supported unencrypted content may be read. Encrypted retail packages and unsupported compression may not run. No DRM bypass is provided.
+            
+            3. Graphics: start with the system GPU driver. Alternative drivers may improve compatibility or cause crashes.
+            
+            4. Resolution/render scale: lower settings can reduce graphics load but cannot fix an unsupported game.
+            
+            5. Orientation: Automatic follows rotation; Portrait/Landscape lock the library and settings. Gameplay orientation is separate.
+            
+            6. Updates: use the official in-app update mechanism; avoid untrusted APKs.
+            
+            7. Game failure: record the game title, package type, error and last completed stage. Never share signing keys, licenses or private data.
+            
+            Note: this emulator is experimental. Package inspection and successful builds do not establish retail game compatibility.
+        """.trimIndent()
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(guide)
+            .setPositiveButton(tr("OK"), null)
             .show()
     }
 
