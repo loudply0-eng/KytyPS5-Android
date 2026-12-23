@@ -3,6 +3,7 @@ package com.kytyps5.android
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -34,10 +35,17 @@ internal class InAppUpdater(
     private lateinit var status: TextView
     private lateinit var updateButton: Button
     private lateinit var progress: ProgressBar
-    private var pendingInstallFile: File? = savedInstanceState
-        ?.getString(STATE_PENDING_INSTALL_FILE)
-        ?.takeIf { it == UPDATE_APK_FILE }
-        ?.let { File(File(activity.cacheDir, UPDATE_DIRECTORY), it).takeIf(File::isFile) }
+    private data class PendingUpdate(val file: File, val sha256: String, val versionName: String)
+    private var pendingInstall: PendingUpdate? = savedInstanceState?.let { state ->
+        val name = state.getString(STATE_PENDING_INSTALL_FILE)
+        val digest = state.getString(STATE_PENDING_INSTALL_SHA256)
+        val version = state.getString(STATE_PENDING_INSTALL_VERSION)
+        if (name == UPDATE_APK_FILE && digest != null && UpdatePolicy.validDigest(digest) &&
+            version != null && UpdatePolicy.parseVersion(version) != null) {
+            File(File(activity.cacheDir, UPDATE_DIRECTORY), name).takeIf(File::isFile)
+                ?.let { PendingUpdate(it, digest, version) }
+        } else null
+    }
 
     private fun ui(english: String, arabic: String): String {
         val language = LauncherSettings(activity).language
@@ -119,16 +127,18 @@ internal class InAppUpdater(
     }
 
     fun onSaveInstanceState(outState: Bundle) {
-        pendingInstallFile?.takeIf(File::isFile)?.let {
+        pendingInstall?.takeIf { it.file.isFile }?.let {
             outState.putString(STATE_PENDING_INSTALL_FILE, UPDATE_APK_FILE)
+            outState.putString(STATE_PENDING_INSTALL_SHA256, it.sha256)
+            outState.putString(STATE_PENDING_INSTALL_VERSION, it.versionName)
         }
     }
 
     fun onResume() {
-        val pending = pendingInstallFile ?: return
+        val pending = pendingInstall ?: return
         if (Build.VERSION.SDK_INT < 26 || activity.packageManager.canRequestPackageInstalls()) {
-            pendingInstallFile = null
-            openSystemInstaller(pending)
+            pendingInstall = null
+            verifyCachedAndOpen(pending)
         }
     }
 
@@ -261,24 +271,7 @@ internal class InAppUpdater(
                     throw SecurityException("APK SHA-256 mismatch. The downloaded update was rejected.")
                 }
 
-                // Verify the APK's embedded Android package metadata before handing it to the installer.
-                // The installer independently enforces the signing-certificate continuity.
-                val archiveInfo = activity.packageManager.getPackageArchiveInfo(temp.absolutePath, 0)
-                    ?: throw SecurityException("Downloaded file is not a readable Android APK.")
-                if (archiveInfo.packageName != activity.packageName) {
-                    throw SecurityException("APK package identity does not match this application.")
-                }
-                val archiveVersion = UpdatePolicy.parseVersion(archiveInfo.versionName.orEmpty())
-                    ?: throw SecurityException("APK version name is invalid.")
-                val releaseVersion = UpdatePolicy.parseVersion(expectedVersionName)
-                    ?: throw SecurityException("Release version is invalid.")
-                if (UpdatePolicy.compareVersions(archiveVersion, releaseVersion) != 0) {
-                    throw SecurityException("APK version does not match the published release tag.")
-                }
-                val installedInfo = activity.packageManager.getPackageInfo(activity.packageName, 0)
-                if (archiveInfo.longVersionCode <= installedInfo.longVersionCode) {
-                    throw SecurityException("APK version code is not newer than the installed application.")
-                }
+                verifyArchive(temp, expectedVersionName)
 
                 val apkFile = File(updateDirectory, UPDATE_APK_FILE)
                 if (apkFile.exists() && !apkFile.delete()) {
@@ -297,7 +290,7 @@ internal class InAppUpdater(
                     if (Build.VERSION.SDK_INT >= 26 &&
                         !activity.packageManager.canRequestPackageInstalls()
                     ) {
-                        pendingInstallFile = apkFile
+                        pendingInstall = PendingUpdate(apkFile, expectedSha256, expectedVersionName)
                         AlertDialog.Builder(activity)
                             .setTitle(ui("Allow app updates", "السماح بتحديث التطبيق"))
                             .setMessage(
@@ -312,14 +305,14 @@ internal class InAppUpdater(
                                 )
                             }
                             .setNegativeButton(ui("Cancel", "إلغاء")) { _, _ ->
-                                pendingInstallFile = null
+                                pendingInstall = null
                             }
                             .setOnCancelListener {
-                                pendingInstallFile = null
+                                pendingInstall = null
                             }
                             .show()
                     } else {
-                        openSystemInstaller(apkFile)
+                        verifyCachedAndOpen(PendingUpdate(apkFile, expectedSha256, expectedVersionName))
                     }
                 }
             } catch (error: Exception) {
@@ -368,6 +361,45 @@ internal class InAppUpdater(
             }
         }
         throw SecurityException("APK download redirect limit exceeded.")
+    }
+
+    private fun verifyArchive(file: File, expectedVersionName: String) {
+        val manager = activity.packageManager
+        @Suppress("DEPRECATION")
+        val archive = manager.getPackageArchiveInfo(file.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES)
+            ?: throw SecurityException("Downloaded file is not a readable Android APK.")
+        @Suppress("DEPRECATION")
+        val installed = manager.getPackageInfo(activity.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+        if (archive.packageName != activity.packageName || !UpdatePolicy.validVersionUpgrade(
+                archive.versionName.orEmpty(), expectedVersionName, installed.versionName.orEmpty(),
+                archive.longVersionCode, installed.longVersionCode,
+            )) throw SecurityException("APK package/version does not match the approved upgrade.")
+        fun signerDigests(info: android.content.pm.PackageInfo): List<String> =
+            info.signingInfo?.apkContentsSigners?.map { signature ->
+                MessageDigest.getInstance("SHA-256").digest(signature.toByteArray()).joinToString("") { "%02x".format(it) }
+            }.orEmpty()
+        if (!UpdatePolicy.sameOriginalSigner(signerDigests(installed), signerDigests(archive))) {
+            throw SecurityException("APK signing certificate does not match the installed application.")
+        }
+    }
+
+    private fun verifyCachedAndOpen(update: PendingUpdate) {
+        setBusy(true, "Downloading update…")
+        thread {
+            try {
+                if (!UpdatePolicy.matchesCachedDigest(update.file, update.sha256, MAX_APK_BYTES)) {
+                    throw SecurityException("Cached update verification failed.")
+                }
+                verifyArchive(update.file, update.versionName)
+                activity.runOnUiThread {
+                    if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+                    setBusy(false, "Download verified. Preparing Android installer…")
+                    openSystemInstaller(update.file)
+                }
+            } catch (_: Exception) {
+                activity.runOnUiThread { setBusy(false, UpdateErrorMessages.DOWNLOAD_FAILED) }
+            }
+        }
     }
 
     private fun openSystemInstaller(apkFile: File) {
@@ -451,6 +483,8 @@ internal class InAppUpdater(
         const val UPDATE_TEMP_FILE = "app-update.apk.part"
         const val UPDATE_APK_FILE = "app-update.apk"
         const val STATE_PENDING_INSTALL_FILE = "pending_install_file"
+        const val STATE_PENDING_INSTALL_SHA256 = "pending_install_sha256"
+        const val STATE_PENDING_INSTALL_VERSION = "pending_install_version"
         const val RELEASES_API =
             "https://api.github.com/repos/loudply0-eng/PS5-Game-Hub-Android/releases/latest"
     }
