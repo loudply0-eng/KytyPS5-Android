@@ -2,6 +2,7 @@ package com.kytyps5.android
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.pm.ActivityInfo
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.os.Bundle
@@ -33,6 +34,7 @@ class SettingsActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         preferences = LauncherSettings(this)
+        applyOrientation()
         updater = InAppUpdater(this, savedInstanceState)
         setContentView(buildScreen())
     }
@@ -67,6 +69,10 @@ class SettingsActivity : Activity() {
         root.addView(actionButton(tr("Choose language") + ": " + LauncherI18n.nativeName(language)) {
             chooseLanguage()
         })
+
+        root.addView(section(if (language == "ar") "اتجاه الشاشة" else "Screen orientation"))
+        root.addView(actionButton((if (language == "ar") "اختيار الاتجاه: " else "Orientation: ") + orientationLabel()) { chooseOrientation() })
+        root.addView(text(if (language == "ar") "التلقائي يتبع تدوير الجهاز. يبقى وضع اللعب مستقلاً." else "Automatic follows device rotation. Game orientation remains independent.", 13f, false))
 
         root.addView(section(tr("Interface color")))
         root.addView(text(tr("Choose an accent color. Your choice is saved automatically."), 13f, false))
@@ -115,6 +121,36 @@ class SettingsActivity : Activity() {
                 ),
             )
         }
+    }
+
+    private fun applyOrientation() {
+        requestedOrientation = when (preferences.interfaceOrientation) {
+            "portrait" -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            "landscape" -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
+
+    private fun orientationLabel(): String = when (preferences.interfaceOrientation) {
+        "portrait" -> if (language == "ar") "عمودي" else "Portrait"
+        "landscape" -> if (language == "ar") "أفقي" else "Landscape"
+        else -> if (language == "ar") "تلقائي" else "Automatic"
+    }
+
+    private fun chooseOrientation() {
+        val values = arrayOf("auto", "portrait", "landscape")
+        val names = if (language == "ar") arrayOf("تلقائي", "عمودي", "أفقي")
+                    else arrayOf("Automatic", "Portrait", "Landscape")
+        AlertDialog.Builder(this)
+            .setTitle(if (language == "ar") "اتجاه الشاشة" else "Screen orientation")
+            .setSingleChoiceItems(names, values.indexOf(preferences.interfaceOrientation)) { dialog, index ->
+                preferences.interfaceOrientation = values[index]
+                dialog.dismiss()
+                applyOrientation()
+                recreate()
+            }
+            .setNegativeButton(tr("Cancel"), null)
+            .show()
     }
 
     private fun chooseLanguage() {
