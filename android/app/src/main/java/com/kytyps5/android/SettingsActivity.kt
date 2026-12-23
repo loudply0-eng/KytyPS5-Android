@@ -103,6 +103,7 @@ class SettingsActivity : Activity() {
 
         root.addView(section(if (language == "ar") "سجل اللعبة" else "Game diagnostics"))
         root.addView(actionButton(if (language == "ar") "مشاركة آخر سجل تشغيل" else "Share latest game log") { shareGameLog() })
+        root.addView(actionButton(if (language == "ar") "حذف سجلات التشخيص" else "Delete diagnostic logs") { confirmClearLogs() })
 
         root.addView(section(if (language == "ar") "دليل الاستخدام" else "User guide"))
         root.addView(actionButton(if (language == "ar") "تعلم استخدام التطبيق والإعدادات" else "Learn the app and its settings") { showBeginnerGuide() })
@@ -174,6 +175,23 @@ class SettingsActivity : Activity() {
             }
             .setNegativeButton(tr("Cancel"), null)
             .show()
+    }
+
+    private fun confirmClearLogs() {
+        AlertDialog.Builder(this)
+            .setTitle(if (language == "ar") "حذف سجلات التشخيص؟" else "Delete diagnostic logs?")
+            .setMessage(if (language == "ar") "سيتم حذف السجل الحالي والسابق من الجهاز. لا يمكن التراجع." else "This deletes current and previous local logs. This cannot be undone.")
+            .setNegativeButton(tr("Cancel"), null)
+            .setPositiveButton(if (language == "ar") "حذف" else "Delete") { _, _ ->
+                val ok = GameDiagnosticLog(this).clear()
+                AlertDialog.Builder(this)
+                    .setMessage(if (ok) {
+                        if (language == "ar") "تم حذف السجلات." else "Logs deleted."
+                    } else {
+                        if (language == "ar") "تعذر حذف بعض السجلات." else "Some logs could not be deleted."
+                    })
+                    .setPositiveButton(tr("OK"), null).show()
+            }.show()
     }
 
     private fun shareGameLog() {
