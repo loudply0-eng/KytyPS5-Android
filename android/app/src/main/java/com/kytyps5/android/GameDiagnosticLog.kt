@@ -18,6 +18,11 @@ class GameDiagnosticLog(private val context: Context) {
     @Synchronized fun start(gamePath: String?) {
         runCatching {
             folder.mkdirs()
+            if (current.isFile) {
+                val previous = File(folder, "previous.txt")
+                if (previous.exists()) previous.delete()
+                current.renameTo(previous)
+            }
             val title = gamePath?.substringAfterLast('/')?.substringAfterLast('\\')
                 ?.replace(Regex("[^A-Za-z0-9._ -]"), "_")?.take(80) ?: "unknown"
             val stamp = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ", Locale.US).format(Date())
@@ -44,4 +49,10 @@ class GameDiagnosticLog(private val context: Context) {
     }
 
     fun latestFile(): File? = current.takeIf { it.isFile && it.length() > 0 }
+
+    @Synchronized fun clear(): Boolean = runCatching {
+        val latest = File(folder, "latest.txt")
+        val previous = File(folder, "previous.txt")
+        (!latest.exists() || latest.delete()) && (!previous.exists() || previous.delete())
+    }.getOrDefault(false)
 }
