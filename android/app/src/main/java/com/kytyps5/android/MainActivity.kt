@@ -370,20 +370,34 @@ class MainActivity : Activity() {
         }
         showMessage("Checking whether this unencrypted PKG can be mounted directly…")
         worker.execute {
-            val probe = com.kytyps5.android.library.PkgProbe.probe(game.folder)
-            val metadata = com.kytyps5.android.library.PkgProbe.readMetadata(game.folder)
-            val outerInspection = com.kytyps5.android.library.OuterPfsInspector.inspect(game.folder, probe)
-            mainHandler.post {
-                if (!isFinishing && !isDestroyed) {
-                    if (probe.kind == com.kytyps5.android.library.PkgProbeResult.Kind.PS5_FIH) {
-                        com.kytyps5.android.library.PkgInspectorDialog(this, settings).show(
-                            game, probe, metadata, outerInspection,
-                            onTryLaunch = { if (!isFinishing && !isDestroyed) launchGame(game) },
-                        )
-                    } else {
-                        showMessage("The PKG file changed or failed validation. Rescan the games folder.")
+            val diagnostics = GameDiagnosticLog(this)
+            diagnostics.packageProbe(game.folder.extension, com.kytyps5.android.diagnostics.PackageProbeOutcome.NOT_CHECKED)
+            try {
+                val probe = com.kytyps5.android.library.PkgProbe.probe(game.folder)
+                val metadata = com.kytyps5.android.library.PkgProbe.readMetadata(game.folder)
+                val outerInspection = com.kytyps5.android.library.OuterPfsInspector.inspect(game.folder, probe)
+                val outcome = com.kytyps5.android.diagnostics.PackageProbeDiagnostic.classify(
+                    probe.kind.name, probe.fihSignedByte, probe.pfsEncrypted, outerInspection.state.name,
+                    outerInspection.krakenBlockCount, outerInspection.krakenDecoderAvailable,
+                    outerInspection.firstPayloadReadable, outerInspection.innerPfsFilesUncompressed,
+                    outerInspection.innerPfsEbootReadable, outerInspection.supportsDirectMount,
+                )
+                diagnostics.packageProbe(game.folder.extension, outcome)
+                mainHandler.post {
+                    if (!isFinishing && !isDestroyed) {
+                        if (probe.kind == com.kytyps5.android.library.PkgProbeResult.Kind.PS5_FIH) {
+                            com.kytyps5.android.library.PkgInspectorDialog(this, settings).show(
+                                game, probe, metadata, outerInspection,
+                                onTryLaunch = { if (!isFinishing && !isDestroyed) launchGame(game) },
+                            )
+                        } else {
+                            showMessage("The PKG file changed or failed validation. Rescan the games folder.")
+                        }
                     }
                 }
+            } catch (error: RuntimeException) {
+                diagnostics.packageProbe(game.folder.extension, com.kytyps5.android.diagnostics.PackageProbeOutcome.PROBE_ERROR)
+                throw error
             }
         }
     }

@@ -102,7 +102,7 @@ class SettingsActivity : Activity() {
         root.addView(palette)
 
         root.addView(section(if (language == "ar") "سجل اللعبة" else "Game diagnostics"))
-        root.addView(actionButton(if (language == "ar") "مشاركة آخر سجل تشغيل" else "Share latest game log") { shareGameLog() })
+        root.addView(actionButton(if (language == "ar") "مراجعة ومشاركة تقارير التشخيص" else "Review and share diagnostic reports") { shareGameLog() })
         root.addView(actionButton(if (language == "ar") "حذف سجلات التشخيص" else "Delete diagnostic logs") { confirmClearLogs() })
 
         root.addView(section(if (language == "ar") "دليل الاستخدام" else "User guide"))
@@ -180,7 +180,7 @@ class SettingsActivity : Activity() {
     private fun confirmClearLogs() {
         AlertDialog.Builder(this)
             .setTitle(if (language == "ar") "حذف سجلات التشخيص؟" else "Delete diagnostic logs?")
-            .setMessage(if (language == "ar") "سيتم حذف السجل الحالي والسابق من الجهاز. لا يمكن التراجع." else "This deletes current and previous local logs. This cannot be undone.")
+            .setMessage(if (language == "ar") "سيتم حذف السجلات الحالية والسابقة وفحص الحزمة من الجهاز. لا يمكن التراجع." else "This deletes current, previous and package-inspection local logs. This cannot be undone.")
             .setNegativeButton(tr("Cancel"), null)
             .setPositiveButton(if (language == "ar") "حذف" else "Delete") { _, _ ->
                 val ok = GameDiagnosticLog(this).clear()
@@ -195,27 +195,41 @@ class SettingsActivity : Activity() {
     }
 
     private fun shareGameLog() {
-        val file = GameDiagnosticLog(this).latestFile()
-        if (file == null) {
+        val logs = GameDiagnosticLog(this)
+        val files = logs.files().filter { logs.preview(it.name) != null }
+        if (files.isEmpty()) {
             AlertDialog.Builder(this)
-                .setMessage(if (language == "ar") "لا يوجد سجل بعد. حاول تشغيل لعبة أولاً." else "No log yet. Try launching a game first.")
-                .setPositiveButton(tr("OK"), null)
-                .show()
+                .setMessage(if (language == "ar") "لا يوجد تقرير آمن جديد بعد. افحص حزمة أو حاول تشغيل لعبة." else "No new safe report yet. Inspect a package or try launching a game.")
+                .setPositiveButton(tr("OK"), null).show()
             return
         }
-        runCatching {
-            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
-            val send = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_STREAM, uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            startActivity(Intent.createChooser(send, if (language == "ar") "مشاركة سجل اللعبة" else "Share game log"))
-        }.onFailure {
-            AlertDialog.Builder(this)
-                .setMessage(if (language == "ar") "تعذرت مشاركة السجل." else "Could not share the log.")
-                .setPositiveButton(tr("OK"), null).show()
-        }
+        AlertDialog.Builder(this).setTitle(if (language == "ar") "اختر التقرير" else "Choose report")
+            .setItems(files.map { when(it.name) {
+                "latest.txt" -> if(language=="ar") "آخر جلسة" else "Latest session"
+                "previous.txt" -> if(language=="ar") "الجلسة السابقة" else "Previous session"
+                else -> if(language=="ar") "فحص الحزمة" else "Package inspection"
+            } }.toTypedArray()) { _, i ->
+                val file = files[i]
+                val preview = logs.preview(file.name)
+                if(preview != null) AlertDialog.Builder(this)
+                    .setTitle(if(language=="ar") "راجع التقرير قبل المشاركة" else "Review before sharing")
+                    .setMessage(preview).setNegativeButton(tr("Cancel"),null)
+                    .setPositiveButton(if(language=="ar") "مشاركة TXT" else "Share TXT") { _, _ ->
+                        runCatching {
+                            // The selected report must still match the preview.
+                            val snapshot = logs.export(file.name, preview) ?: error("report changed")
+                            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", snapshot)
+                            val send = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            startActivity(Intent.createChooser(send, if (language == "ar") "مشاركة سجل اللعبة" else "Share game log"))
+                        }.onFailure { AlertDialog.Builder(this)
+                            .setMessage(if(language=="ar") "تعذرت مشاركة التقرير." else "Could not share the report.")
+                            .setPositiveButton(tr("OK"),null).show() }
+                    }.show()
+            }.setNegativeButton(tr("Cancel"),null).show()
     }
 
     private fun showBeginnerGuide() {
