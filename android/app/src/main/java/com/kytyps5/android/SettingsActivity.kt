@@ -58,28 +58,33 @@ class SettingsActivity : Activity() {
             setPadding(dp(18), dp(20), dp(18), dp(20))
             setBackgroundColor(Color.rgb(18, 20, 27))
         }
+        val help = LauncherHelpUi(this, language == "ar")
         root.addView(text("PS5 Game Hub", 25f, true))
         root.addView(text(tr("Settings"), 19f, true))
+        root.addView(help.centerButton())
         root.addView(section(tr("Updates")))
         root.addView(toggleButton(
             tr("Automatically check and download updates"),
             preferences.autoUpdatesEnabled
         ) { preferences.autoUpdatesEnabled = it })
         root.addView(updater.buildPanel())
+        root.addView(help.button(LauncherHelpCatalog.Topic.UPDATES))
 
         root.addView(section(tr("Language")))
         root.addView(actionButton(tr("Choose language") + ": " + LauncherI18n.nativeName(language)) {
             chooseLanguage()
         })
 
+        root.addView(help.button(LauncherHelpCatalog.Topic.LANGUAGE))
         root.addView(section(if (language == "ar") "اتجاه الشاشة" else "Screen orientation"))
         root.addView(actionButton((if (language == "ar") "اختيار الاتجاه: " else "Orientation: ") + orientationLabel()) { chooseOrientation() })
         root.addView(text(if (language == "ar") "التلقائي يتبع تدوير الجهاز. يبقى وضع اللعب مستقلاً." else "Automatic follows device rotation. Game orientation remains independent.", 13f, false))
 
+        root.addView(help.button(LauncherHelpCatalog.Topic.ORIENTATION))
         root.addView(section(tr("Interface color")))
         root.addView(text(tr("Choose an accent color. Your choice is saved automatically."), 13f, false))
         val palette = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        colors.chunked(3).forEach { rowColors ->
+        colors.chunked(LauncherLayoutPolicy.paletteColumns(resources.configuration.screenWidthDp - 36, resources.configuration.fontScale)).forEach { rowColors ->
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             rowColors.forEach { (name, color) ->
                 val selected = preferences.accentColor == color
@@ -93,23 +98,27 @@ class SettingsActivity : Activity() {
                         recreate()
                     }
                 }
-                row.addView(button, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                button.minHeight = dp(48)
+                row.addView(button, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                     setMargins(dp(3), dp(3), dp(3), dp(3))
                 })
             }
             palette.addView(row)
         }
         root.addView(palette)
+        root.addView(help.button(LauncherHelpCatalog.Topic.ACCENT))
 
         root.addView(section(if (language == "ar") "سجل اللعبة" else "Game diagnostics"))
         root.addView(actionButton(if (language == "ar") "مراجعة ومشاركة تقارير التشخيص" else "Review and share diagnostic reports") { shareGameLog() })
         root.addView(actionButton(if (language == "ar") "حذف سجلات التشخيص" else "Delete diagnostic logs") { confirmClearLogs() })
 
+        root.addView(help.button(LauncherHelpCatalog.Topic.DIAGNOSTICS))
         root.addView(section(if (language == "ar") "دليل الاستخدام" else "User guide"))
         root.addView(actionButton(if (language == "ar") "تعلم استخدام التطبيق والإعدادات" else "Learn the app and its settings") { showBeginnerGuide() })
 
         root.addView(section(tr("About")))
         root.addView(actionButton(tr("App information and changelog")) { showAbout() })
+        root.addView(help.button(LauncherHelpCatalog.Topic.ABOUT))
         root.addView(actionButton(tr("Back")) { finish() })
         // Keep the complete settings page reachable on short screens and in landscape.
         // Explicit child layout params prevent the ScrollView from measuring the content as a

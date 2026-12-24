@@ -37,9 +37,8 @@ class GpuDriverPanel(
         onDriversChanged = onChanged
         refresh()
         return LinearLayout(activity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            addView(current, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            orientation = LinearLayout.VERTICAL
+            addView(current, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             addView(button(tr("Change…")) { chooseGlobal() })
             addView(button(tr("Download…")) { openBrowser() })
             addView(button(tr("Import zip…")) { openPicker() })

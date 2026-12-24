@@ -8,6 +8,42 @@ import java.net.URL
 
 class UpdatePolicyTest {
     @Test
+    fun rejectsMissingChangedOrMultipleCurrentSigners() {
+        val original = "a".repeat(64)
+        assertEquals(true, UpdatePolicy.sameOriginalSigner(listOf(original), listOf(original.uppercase())))
+        assertEquals(false, UpdatePolicy.sameOriginalSigner(listOf(original), listOf("b".repeat(64))))
+        assertEquals(false, UpdatePolicy.sameOriginalSigner(emptyList(), listOf(original)))
+        assertEquals(false, UpdatePolicy.sameOriginalSigner(listOf(original), emptyList()))
+        assertEquals(false, UpdatePolicy.sameOriginalSigner(listOf(original, original), listOf(original)))
+        assertEquals(false, UpdatePolicy.sameOriginalSigner(listOf("bad"), listOf("bad")))
+    }
+
+    @Test
+    fun validatesBothVersionNameAndVersionCodeAtInstallerHandoff() {
+        assertEquals(true, UpdatePolicy.validVersionUpgrade("1.0.9", "v1.0.9", "1.0.8", 100029L, 100028L))
+        assertEquals(false, UpdatePolicy.validVersionUpgrade("1.0.8", "v1.0.8", "1.0.8", 100029L, 100028L))
+        assertEquals(false, UpdatePolicy.validVersionUpgrade("1.0.9", "v1.0.9", "1.0.8", 100027L, 100028L))
+        assertEquals(false, UpdatePolicy.validVersionUpgrade("1.0.7", "v1.0.7", "1.0.8", 100030L, 100028L))
+        assertEquals(false, UpdatePolicy.validVersionUpgrade("1.0.9", "v1.1.0", "1.0.8", 100029L, 100028L))
+    }
+
+    @Test
+    fun rejectsChangedOrOversizedPendingCache() {
+        val file = java.io.File.createTempFile("ps5-update-fixture", ".apk")
+        try {
+            file.writeBytes(byteArrayOf(1, 2, 3))
+            val digest = java.security.MessageDigest.getInstance("SHA-256").digest(file.readBytes())
+                .joinToString("") { "%02x".format(it) }
+            assertEquals(true, UpdatePolicy.matchesCachedDigest(file, digest, 10L))
+            assertEquals(false, UpdatePolicy.matchesCachedDigest(file, digest, 2L))
+            file.writeBytes(byteArrayOf(1, 2, 4))
+            assertEquals(false, UpdatePolicy.matchesCachedDigest(file, digest, 10L))
+            file.writeBytes(byteArrayOf())
+            assertEquals(false, UpdatePolicy.matchesCachedDigest(file, digest, 10L))
+        } finally { file.delete() }
+    }
+
+    @Test
     fun updaterFailureMessagesAreGenericAndDoNotExposeTechnicalDetails() {
         val messages = listOf(
             UpdateErrorMessages.CHECK_FAILED,

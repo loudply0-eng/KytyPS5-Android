@@ -3,6 +3,7 @@ package com.kytyps5.android
 // Modified by the PS5 Game Hub project on 2026-11-24: integrated the verified in-app updater while preserving the KytyPS5 launcher and game-library flow.
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.pm.ActivityInfo
 import android.content.Intent
@@ -24,6 +25,8 @@ import android.widget.GridView
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
+import android.widget.ScrollView
+import android.text.TextUtils
 import android.widget.TextView
 import com.kytyps5.android.input.OverlayProfileStore
 import com.kytyps5.android.library.CoverLoader
@@ -43,6 +46,7 @@ class MainActivity : Activity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var scanRequest = 0
     private var lastLanguage = "en"
+    private var selectedPage = LauncherLayoutPolicy.Page.LIBRARY
 
     private lateinit var nativeStatus: TextView
     private lateinit var storageStatus: TextView
@@ -62,6 +66,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         settings = LauncherSettings(this)
         applyInterfaceOrientation()
+        selectedPage = runCatching { LauncherLayoutPolicy.Page.valueOf(savedInstanceState?.getString("launcher_page").orEmpty()) }.getOrDefault(LauncherLayoutPolicy.Page.LIBRARY)
         lastLanguage = settings.language
         drivers = GpuDriverPanel(
             activity = this,
@@ -131,6 +136,7 @@ class MainActivity : Activity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         updater.onSaveInstanceState(outState)
+        outState.putString("launcher_page", selectedPage.name)
         super.onSaveInstanceState(outState)
     }
 
@@ -158,50 +164,71 @@ class MainActivity : Activity() {
         renderScaleGroup = buildRenderScaleGroup()
         message = label("", secondary = true)
 
-        val content = LinearLayout(this).apply {
+        val help = LauncherHelpUi(this, settings.language == "ar")
+        val rtl = if (LauncherI18n.isRtl(settings.language)) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+        val controls = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            layoutDirection = if (LauncherI18n.isRtl(settings.language)) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
-            setPadding(16.dp, 16.dp, 16.dp, 16.dp)
-            addView(label("PS5 Game Hub", sizeSp = 22f, bold = true))
+            layoutDirection = rtl
+            setPadding(4.dp, 4.dp, 4.dp, 12.dp)
+            addView(help.centerButton())
+            addView(help.button(LauncherHelpCatalog.Topic.START))
+            addView(help.button(LauncherHelpCatalog.Topic.FORMATS))
             addView(Button(context).apply {
                 text = LauncherI18n.translate("Settings", settings.language)
                 backgroundTintList = android.content.res.ColorStateList.valueOf(settings.accentColor)
                 setOnClickListener { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) }
             })
+            addView(help.button(LauncherHelpCatalog.Topic.DIAGNOSTICS))
             addView(nativeStatus)
             addView(storageStatus)
             addView(grantButton)
             addView(label("Games folder", bold = true))
-            addView(
-                LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    addView(folderPath, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                    addView(Button(context).apply {
-                        text = localize("Choose folder…")
-                        setOnClickListener { openFolderPicker() }
-                    })
-                    addView(Button(context).apply {
-                        text = localize("Rescan")
-                        setOnClickListener { onScanRequested() }
-                    })
-                },
-            )
-            addView(
-                LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    addView(label("Resolution  ", bold = true))
-                    addView(resolutionGroup)
-                    addView(label("  Render scale  ", bold = true))
-                    addView(renderScaleGroup)
-                    addView(toggle("Performance HUD", settings.hudEnabled) { settings.hudEnabled = it })
-                    addView(toggle("Touch controls", settings.touchControlsEnabled) { settings.touchControlsEnabled = it })
-                    addView(toggle(GameSettingsDialog.GPU_TURBO_LABEL, settings.gpuTurbo) { settings.gpuTurbo = it })
-                },
-            )
+            addView(folderPath, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(Button(context).apply {
+                text = localize("Choose folder…")
+                setOnClickListener { openFolderPicker() }
+            })
+            addView(Button(context).apply {
+                text = localize("Rescan")
+                setOnClickListener { onScanRequested() }
+            })
+            addView(help.button(LauncherHelpCatalog.Topic.STORAGE))
+            addView(label("Resolution", bold = true))
+            addView(resolutionGroup)
+            addView(help.button(LauncherHelpCatalog.Topic.RESOLUTION))
+            addView(label("Render scale", bold = true))
+            addView(renderScaleGroup)
+            addView(help.button(LauncherHelpCatalog.Topic.RENDER_SCALE))
+            addView(toggle("Performance HUD", settings.hudEnabled) { settings.hudEnabled = it })
+            addView(help.button(LauncherHelpCatalog.Topic.HUD))
+            addView(toggle("Touch controls", settings.touchControlsEnabled) { settings.touchControlsEnabled = it })
+            addView(help.button(LauncherHelpCatalog.Topic.TOUCH))
+            addView(toggle(GameSettingsDialog.GPU_TURBO_LABEL, settings.gpuTurbo) { settings.gpuTurbo = it })
+            addView(help.button(LauncherHelpCatalog.Topic.TURBO))
             addView(label("GPU driver", bold = true))
             addView(drivers.build(onChanged = {}))
+            addView(help.button(LauncherHelpCatalog.Topic.GPU_DRIVER))
+        }
+        val scroll = ScrollView(this).apply {
+            layoutDirection = rtl
+            isFillViewport = true
+            addView(controls, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        val library = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = rtl
+            // Long scan details stay retrievable without squeezing the game grid off a short screen.
+            message.maxLines = 1
+            addOnLayoutChangeListener { v, _, top, _, bottom, _, _, _, _ ->
+                val lines = LauncherLayoutPolicy.messageLines(((bottom-top) / v.resources.displayMetrics.density).toInt(),
+                    v.resources.configuration.fontScale)
+                if (message.maxLines != lines) message.maxLines = lines
+            }
+            message.ellipsize = TextUtils.TruncateAt.END
+            message.setOnClickListener {
+                if (message.text.isNotBlank()) AlertDialog.Builder(this@MainActivity)
+                    .setMessage(message.text).setPositiveButton(android.R.string.ok, null).show()
+            }
             addView(message)
             addView(
                 GridView(context).apply {
@@ -214,6 +241,16 @@ class MainActivity : Activity() {
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f),
             )
         }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = rtl
+            setPadding(16.dp, 16.dp, 16.dp, 16.dp)
+            addView(label("PS5 Game Hub", sizeSp = 22f, bold = true))
+            addView(AdaptiveLauncherHost(this@MainActivity, scroll, library, selectedPage, settings.language == "ar") {
+                selectedPage = it
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        }
+
         // Edge-to-edge (targetSdk 35): keep content below the status bar and above the nav bar.
         content.setOnApplyWindowInsetsListener { view, insets ->
             val bars = insets.getInsets(WindowInsets.Type.systemBars())
@@ -224,7 +261,7 @@ class MainActivity : Activity() {
     }
 
     private fun buildResolutionGroup(): RadioGroup {
-        val group = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
+        val group = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL }
         Resolution.entries.forEach { resolution ->
             group.addView(
                 RadioButton(this).apply {
@@ -242,7 +279,7 @@ class MainActivity : Activity() {
     }
 
     private fun buildRenderScaleGroup(): RadioGroup {
-        val group = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
+        val group = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL }
         RenderScale.entries.forEach { scale ->
             group.addView(
                 RadioButton(this).apply {
