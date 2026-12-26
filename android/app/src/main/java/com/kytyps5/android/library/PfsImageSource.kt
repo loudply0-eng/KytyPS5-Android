@@ -47,12 +47,13 @@ internal class FilePfsImageSource(file: File) : PfsImageSource {
 internal class NapsMappedPfsImageSource(
     private val map: NapsLogicalBlockMap,
     private val readPackedRange: (offset: Long, length: Int) -> ByteArray?,
+    private val decodeKraken: ((payload: ByteArray, block: NapsLogicalBlock) -> ByteArray?)? = null,
 ) : PfsImageSource {
     override val length: Long
         get() = map.logicalSize
 
     override fun readAt(offset: Long, length: Int): ByteArray? =
-        map.readLogicalRange(offset, length, readPackedRange)
+        map.readLogicalRange(offset, length, decodeKraken, readPackedRange)
 
     override fun close() {
         // The enclosing OuterPfsPlainReader owns the packed PKG file handle.

@@ -4,6 +4,7 @@ package com.kytyps5.android
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.pm.ActivityInfo
 import android.content.Intent
 import android.graphics.Typeface
 import android.net.Uri
@@ -60,6 +61,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         settings = LauncherSettings(this)
+        applyInterfaceOrientation()
         lastLanguage = settings.language
         drivers = GpuDriverPanel(
             activity = this,
@@ -84,6 +86,15 @@ class MainActivity : Activity() {
         applyDefaultGpuDriver()
     }
 
+    private fun applyInterfaceOrientation() {
+        val target = when (settings.interfaceOrientation) {
+            "portrait" -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            "landscape" -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+        if (requestedOrientation != target) requestedOrientation = target
+    }
+
     /** Installs the bundled Turnip on Adreno 8xx on first run (off the main thread: EGL probe + unzip). */
     private fun applyDefaultGpuDriver() {
         val setup = DefaultGpuDriverSetup(this, settings, drivers.store)
@@ -100,6 +111,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        applyInterfaceOrientation()
         if (lastLanguage != settings.language) {
             lastLanguage = settings.language
             recreate()

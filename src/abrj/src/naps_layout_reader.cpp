@@ -145,9 +145,41 @@ std::uint32_t NapsLayoutReader::CBlock::even_length() const noexcept {
     return static_cast<std::uint32_t>(((bits >> 37) & 0x3ffff) / 2 + 1);
 }
 
-std::uint8_t NapsLayoutReader::CBlock::predictor_flags() const noexcept {
+bool NapsLayoutReader::CBlock::codec_selectors_supported(
+    const std::uint32_t logical_length) const noexcept {
+    const auto even = static_cast<std::uint8_t>((bits >> 55) & 0x07);
+    const auto odd = static_cast<std::uint8_t>((bits >> 58) & 0x07);
+    const auto supported = [](const std::uint8_t selector) {
+        return selector == 1 || (selector >= 4 && selector <= 7);
+    };
+    return supported(even) &&
+        (logical_length <= 0x20000 || supported(odd));
+}
+
+std::uint8_t NapsLayoutReader::CBlock::predictor_flags(
+    const std::uint32_t logical_length) const noexcept {
+    // NAPS STD CBlock selectors are raw bits 55..57 (Even) and
+    // 58..60 (Odd). Translate them to the public newLZ decoder flags:
+    // bit 1 = newLZ, bit 0 = delta literals, for each 128 KiB half.
+    const auto even = static_cast<std::uint8_t>((bits >> 55) & 0x07);
+    const auto odd = static_cast<std::uint8_t>((bits >> 58) & 0x07);
+    std::uint8_t flags = 0;
+    if ((even & 0x04) != 0) flags |= 0x02;
+    if ((even & 0x02) != 0) flags |= 0x01;
+    if (logical_length > 0x20000) {
+        if ((odd & 0x04) != 0) flags |= 0x20;
+        if ((odd & 0x02) != 0) flags |= 0x10;
+    }
+    return flags;
+}
+
+std::uint8_t NapsLayoutReader::CBlock::kde_predictor() const noexcept {
     return static_cast<std::uint8_t>(
-        ((bits >> 56) & 0x07) | (((bits >> 59) & 0x07) << 4));
+        ((extra & 0x07) << 3) | ((bits >> 61) & 0x07));
+}
+
+std::uint8_t NapsLayoutReader::CBlock::shuffle_index() const noexcept {
+    return static_cast<std::uint8_t>((extra >> 4) & 0x0f);
 }
 
 std::uint64_t NapsLayoutReader::CBlock::run_start() const noexcept {
@@ -566,6 +598,12 @@ std::vector<std::uint8_t> NapsLayoutReader::decode_cblock(
         throw PackageFilesystemError(
             "NAPS CBlock is Kraken-compressed or partial-verbatim; supply a verified decoder provider.");
     }
+    if (!record.codec_selectors_supported(logical_length)) {
+        naps_error("compressed CBlock uses an unsupported Even/Odd codec selector.");
+    }
+    if (record.kde_predictor() != 0 || record.shuffle_index() != 0) {
+        naps_error("compressed CBlock uses an unsupported KDE predictor or shuffle selector.");
+    }
     const auto encoded_length = stored_span == 0
         ? static_cast<std::uint32_t>(kNapsBlockSize)
         : stored_span;
@@ -580,7 +618,7 @@ std::vector<std::uint8_t> NapsLayoutReader::decode_cblock(
         naps_error("NAPS EvenLength exceeds the stored CBlock payload.");
     }
     if (!decoder_->decode_kraken_block(
-            encoded, record.predictor_flags(), even_length, output)) {
+            encoded, record.predictor_flags(logical_length), even_length, output)) {
         naps_error("verified Kraken decoder rejected a compressed CBlock.");
     }
     return output;

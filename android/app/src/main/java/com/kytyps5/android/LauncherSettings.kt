@@ -26,6 +26,11 @@ class LauncherSettings(context: Context) {
         get() = LauncherI18n.normalize(prefs.getString(KEY_LANGUAGE, "en"))
         set(value) { prefs.edit().putString(KEY_LANGUAGE, LauncherI18n.normalize(value)).apply() }
 
+    /** Launcher and settings orientation; gameplay retains its own policy. */
+    var interfaceOrientation: String
+        get() = prefs.getString("interface_orientation", "auto")?.takeIf { it in setOf("auto", "portrait", "landscape") } ?: "auto"
+        set(value) { require(value in setOf("auto", "portrait", "landscape")); prefs.edit().putString("interface_orientation", value).apply() }
+
     var accentColor: Int
         get() = prefs.getInt(KEY_ACCENT_COLOR, DEFAULT_ACCENT_COLOR)
         set(value) { prefs.edit().putInt(KEY_ACCENT_COLOR, value).apply() }

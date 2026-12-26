@@ -138,6 +138,100 @@ class NapsLogicalBlockMapTest {
     }
 
     @Test
+    fun decodesKrakenSpanOnDemandAndCopiesOnlyRequestedSubrange() {
+        val map = NapsLogicalBlockMap.parse(
+            fixture(
+                logicalLengths = listOf(0x10000),
+                storage = listOf(Storage.KRAKEN),
+                fileStarts = listOf(0L),
+            ),
+            0x200L,
+        )!!
+        val encoded = ByteArray(0x200) { it.toByte() }
+        val decoded = ByteArray(0x10000) { (it xor 0x5a).toByte() }
+
+        val result = map.readLogicalRange(
+            offset = 0x1234L,
+            length = 32,
+            readRange = { sourceOffset, sourceLength ->
+                assertEquals(0L, sourceOffset)
+                assertEquals(0x200, sourceLength)
+                encoded
+            },
+            decodeKraken = { payload, block ->
+                assertArrayEquals(encoded, payload)
+                assertEquals(0x02, block.codecFlags)
+                assertEquals(0x100, block.firstChunkCompressedLength)
+                assertEquals(0x10000, block.logicalLength)
+                decoded
+            },
+        )
+
+        assertArrayEquals(decoded.copyOfRange(0x1234, 0x1254), result)
+    }
+
+    @Test
+    fun refusesKrakenWhenDecoderIsMissingOrReturnsWrongOutputSize() {
+        val map = NapsLogicalBlockMap.parse(
+            fixture(
+                logicalLengths = listOf(0x10000),
+                storage = listOf(Storage.KRAKEN),
+                fileStarts = listOf(0L),
+            ),
+            0x200L,
+        )!!
+        val encoded = ByteArray(0x200)
+
+        assertNull(map.readLogicalRange(0L, 8, readRange = { _, _ -> encoded }))
+        assertNull(
+            map.readLogicalRange(
+                offset = 0L,
+                length = 8,
+                readRange = { _, _ -> encoded },
+                decodeKraken = { _, _ -> ByteArray(7) },
+            ),
+        )
+    }
+
+    @Test
+    fun mapsTwoChunkKrakenFlagsFromEvenAndOddSelectors() {
+        val map = NapsLogicalBlockMap.parse(
+            fixture(
+                logicalLengths = listOf(0x40000),
+                storage = listOf(Storage.KRAKEN),
+                fileStarts = listOf(0L),
+                krakenEven = 6,
+                krakenOdd = 6,
+            ),
+            0x200L,
+        )!!
+        val block = map.blocks.single()
+        assertEquals(0x33, block.codecFlags)
+        assertEquals(0x100, block.firstChunkCompressedLength)
+        assertEquals(0x40000, block.logicalLength)
+    }
+
+    @Test
+    fun rejectsUnknownKrakenEvenAndOddSelectors() {
+        val invalidEven = fixture(
+            logicalLengths = listOf(0x10000),
+            storage = listOf(Storage.KRAKEN),
+            fileStarts = listOf(0L),
+            krakenEven = 2,
+        )
+        assertNull(NapsLogicalBlockMap.parse(invalidEven, 0x200L))
+
+        val invalidOdd = fixture(
+            logicalLengths = listOf(0x40000),
+            storage = listOf(Storage.KRAKEN),
+            fileStarts = listOf(0L),
+            krakenEven = 4,
+            krakenOdd = 2,
+        )
+        assertNull(NapsLogicalBlockMap.parse(invalidOdd, 0x400L))
+    }
+
+    @Test
     fun mapsZeroHoleWithoutReadingPlaceholderBytes() {
         val blob = fixture(
             logicalLengths = listOf(0x10000),
@@ -377,6 +471,8 @@ class NapsLogicalBlockMapTest {
         uBlocksOverride: Int? = null,
         mountEndOverride: Long? = null,
         u2cPageOneDelta: Int = 0,
+        krakenEven: Int = 4,
+        krakenOdd: Int = 0,
     ): ByteArray {
         require(logicalLengths.isNotEmpty() && logicalLengths.size == storage.size)
         require(logicalLengths.all { it in 1..0x40000 })
@@ -445,8 +541,8 @@ class NapsLogicalBlockMapTest {
                 }
                 Storage.KRAKEN -> {
                     evenMinusOne = 0xff
-                    even = 4
-                    odd = 0
+                    even = krakenEven
+                    odd = krakenOdd
                 }
                 Storage.ZERO_HOLE -> {
                     evenMinusOne = 7

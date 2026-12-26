@@ -57,6 +57,10 @@ target_include_directories(common
 		${KYTY_THIRD_PARTY_DIR}/cpuinfo/include
 )
 
+if(ANDROID)
+	target_link_libraries(common PRIVATE ${CMAKE_DL_LIBS})
+endif()
+
 target_link_libraries(common
 	PUBLIC
 		fmt::fmt

@@ -16,6 +16,8 @@ import org.libsdl.app.SDLActivity
 class GameActivity : SDLActivity() {
 
     private var overlays: GameOverlays? = null
+    private val diagnostics by lazy { GameDiagnosticLog(this) }
+    private var firstFrameTitleSeen = false
 
     /** Launch options of the title's presets that are on (set in onCreate, before SDL asks for the arguments). */
     private var presetLaunch = PresetLaunchArgs.Plan(emptyList(), emptyList())
@@ -40,12 +42,28 @@ class GameActivity : SDLActivity() {
      */
     override fun loadLibraries() {
         if (!NativeLibrary.isInstalled(this)) {
+            diagnostics.event("native_library_missing")
             throw UnsatisfiedLinkError(NativeLibrary.MISSING_MESSAGE)
         }
-        super.loadLibraries()
+        try {
+            super.loadLibraries()
+            diagnostics.event("native_libraries_loaded")
+        } catch (failure: UnsatisfiedLinkError) {
+            diagnostics.event("native_library_link_error")
+            throw failure
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        diagnostics.start(intent?.getStringExtra(LaunchArgs.EXTRA_GAME_PATH))
+        diagnostics.event("activity_create")
+        val gamePath = intent?.getStringExtra(LaunchArgs.EXTRA_GAME_PATH)
+        val kind = when (gamePath?.substringAfterLast('.', "")?.lowercase()) {
+            "pkg" -> "pkg"
+            "fpkg" -> "fpkg"
+            else -> "folder_or_unknown"
+        }
+        diagnostics.event("launch_input_$kind")
         // Before super.onCreate: SDL loads the emulator (and Mesa reads TU_DEBUG etc.) from there on.
         GameEnvironment.apply(intent?.getStringArrayExtra(LaunchArgs.EXTRA_ENV))
         // Also before super.onCreate: the game's config presets must be in place when it boots.
@@ -55,6 +73,7 @@ class GameActivity : SDLActivity() {
                 ?: intent?.getStringArrayExtra(LaunchArgs.EXTRA_GAME_ARGS)?.let(LaunchArgs::gamePath),
         )
         super.onCreate(savedInstanceState)
+        diagnostics.event(if (mBrokenLibraries) "native_library_load_failed" else "sdl_activity_created")
         enterImmersiveMode()
         if (!mBrokenLibraries) installOverlays()
     }
@@ -76,10 +95,12 @@ class GameActivity : SDLActivity() {
 
     override fun onResume() {
         super.onResume()
+        diagnostics.event("activity_resumed")
         overlays?.onResume()
     }
 
     override fun onPause() {
+        diagnostics.event("activity_paused")
         overlays?.onPause()
         super.onPause()
     }
@@ -87,7 +108,16 @@ class GameActivity : SDLActivity() {
     /** SDL_SetWindowTitle lands here; the emulator puts its frame counter and FPS in the title. */
     override fun onTitleChanged(title: CharSequence?, color: Int) {
         super.onTitleChanged(title, color)
+        if (!firstFrameTitleSeen && !title.isNullOrBlank()) {
+            firstFrameTitleSeen = true
+            diagnostics.event("native_window_title_received")
+        }
         overlays?.onTitle(title)
+    }
+
+    override fun onDestroy() {
+        diagnostics.event("activity_destroyed")
+        super.onDestroy()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

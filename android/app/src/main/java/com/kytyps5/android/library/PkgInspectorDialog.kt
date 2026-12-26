@@ -19,7 +19,8 @@ import java.util.Locale
  *
  * This reports package structure and provides a direct-mount attempt only after the
  * plaintext Debug/Homebrew application tree and complete eboot.bin have passed read checks.
- * It does not decrypt Retail data, decode Kraken/PFSC, install packages, or process licences.
+ * Kraken support is partial and depends on the optional ARM64 decoder plug-in. Retail
+ * decryption, unsupported Kraken entropy modes, PFSC, installation and licences remain out of scope.
  */
 class PkgInspectorDialog(
     private val activity: Activity,
@@ -192,6 +193,18 @@ class PkgInspectorDialog(
             if (inspection.state == OuterPfsInspectionState.MAPPED) {
                 addRow(content, trInspection("Stored blocks", "الكتل المخزنة"), inspection.storedBlockCount.toString())
                 addRow(content, trInspection("Kraken-compressed blocks", "كتل Kraken المضغوطة"), inspection.krakenBlockCount.toString())
+                if (inspection.krakenBlockCount > 0) {
+                    addRow(
+                        content,
+                        trInspection("Kraken decoder", "مفكك ضغط Kraken"),
+                        trInspection(
+                            if (inspection.krakenDecoderAvailable) "Available (partial entropy support)"
+                            else "Unavailable",
+                            if (inspection.krakenDecoderAvailable) "متوفر (دعم جزئي لأنواع الضغط)"
+                            else "غير متوفر",
+                        ),
+                    )
+                }
                 addRow(content, trInspection("Zero holes", "الفراغات الصفرية"), inspection.zeroHoleCount.toString())
                 addRow(content, trInspection("Alias blocks", "الكتل المعاد استخدامها"), inspection.aliasBlockCount.toString())
                 addRow(
@@ -208,8 +221,8 @@ class PkgInspectorDialog(
         addSection(content, tr("Important limitation"))
         content.addView(TextView(activity).apply {
             text = trInspection(
-                "Direct read-only PKG/FPKG mounting is enabled only for unencrypted Debug/Homebrew FIH/NAPS packages whose application files are uncompressed, contain a fully readable eboot.bin, and have no Kraken blocks. The executable must pass Kyty's x86-64 ELF checks or use a recognized SELF container with uncompressed loadable segments matching its ELF program headers. Retail decryption, Kraken/PFSC decoding, compressed SELF segments, package installation, licence processing and DRM bypass are not implemented. A successful preflight still does not guarantee that a game will boot or be playable on this device.",
-                "يتوفر الربط المباشر للقراءة فقط لحزم Debug/Homebrew من نوع FIH/NAPS غير المشفّرة عندما تكون ملفات التطبيق غير مضغوطة ويكون eboot.bin مقروءاً بالكامل ولا توجد كتل Kraken. يجب أن يجتاز الملف التنفيذي فحوص ELF بمعمارية x86-64، أو يكون SELF معروفاً بمقاطع تشغيل غير مضغوطة ومتطابقة مع program headers. لا يتوفر فك تشفير Retail أو Kraken/PFSC أو SELF المضغوط أو تثبيت الحزم أو معالجة التراخيص أو تجاوز DRM. وحتى بعد نجاح الفحص لا يوجد ضمان لإقلاع اللعبة أو عملها بسلاسة على هذا الهاتف.",
+                "Direct read-only mounting is limited to supported unencrypted Debug/Homebrew FIH/NAPS packages. The optional ARM64 Kraken decoder handles raw/memcpy entropy (type 0) and Huffman entropy (types 2 and 4), but rejects TANS (1), RLE (3), recursive (5), and nonzero KDE/shuffle modes. Every required executable range must pass the full eboot read and ELF64 x86-64 or uncompressed SELF preflight. PFSC-compressed inner files, compressed SELF segments, encrypted Retail packages, package installation, licence processing and DRM bypass are not supported. A later game-data block can still use an unsupported entropy mode; this will fail closed. A successful preflight is not a guarantee that a title will boot or be playable.",
+                "الربط المباشر للقراءة فقط محدود بحزم Debug/Homebrew المدعومة وغير المشفّرة من نوع FIH/NAPS. مفكك Kraken الاختياري لمعمارية ARM64 يدعم البيانات الخام (النوع 0) وHuffman (النوعان 2 و4)، ويرفض TANS (1) وRLE (3) والترميز التكراري (5) وأوضاع KDE أو shuffle غير الصفرية. يجب أن يجتاز eboot.bin فحص ELF64 x86-64 أو SELF المعروف ذي المقاطع غير المضغوطة. ملفات PFSC الداخلية وSELF المضغوط وحزم Retail المشفّرة وتثبيت الحزم ومعالجة التراخيص وتجاوز DRM غير مدعومة. قد تحتوي ملفات اللعبة اللاحقة على نوع Kraken غير مدعوم؛ عندها تتوقف القراءة بأمان. نجاح الفحص لا يضمن إقلاع اللعبة أو قابليتها للعب.",
             )
             textSize = 13f
             setPadding(0, 4.dp, 0, 8.dp)

@@ -89,6 +89,19 @@ jobs:
           "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0" "ndk;${NDK_VERSION}"
           echo "ANDROID_NDK=$ANDROID_SDK_ROOT/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
 
+      - name: Set up .NET 10 for the Android NativeAOT decoder
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Run Kraken decoder smoke tests
+        run: dotnet run --project android/kraken/tests/KytyKrakenDecoder.Tests.csproj --configuration Release
+
+      - name: Build optional ARM64 Kraken decoder and JNI bridge
+        env:
+          ANDROID_NDK: ${{ env.ANDROID_NDK }}
+        run: bash android/kraken/build-android.sh "$RUNNER_TEMP/native"
+
       - name: ccache
         uses: actions/cache@v4
         with:
@@ -141,6 +154,8 @@ jobs:
           cp _Build/android/3rdparty/libadrenotools/src/hook/*.so "$ST/3rdparty/libadrenotools/src/hook/"
           test -s "$ST/libmain.so"
           test -s "$ST/3rdparty/SDL3/libSDL3.so"
+          test -s "$ST/libkyty_kraken.so"
+          test -s "$ST/libkyty_kraken_jni.so"
           ls -la "$ST" "$ST/3rdparty/SDL3" "$ST/3rdparty/libadrenotools/src/hook"
 
       - name: Unit tests and debug APK
@@ -162,7 +177,7 @@ jobs:
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           "$ANDROID_SDK_ROOT/build-tools/36.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.ps5gamehub.android'"
-          for library in libmain.so libSDL3.so libhook_impl.so libmain_hook.so libfile_redirect_hook.so libgsl_alloc_hook.so; do
+          for library in libmain.so libSDL3.so libhook_impl.so libmain_hook.so libfile_redirect_hook.so libgsl_alloc_hook.so libkyty_kraken.so libkyty_kraken_jni.so; do
             "$ANDROID_SDK_ROOT/build-tools/36.0.0/aapt" list "$APK" | grep -Fx "lib/arm64-v8a/$library"
           done
           sha256sum "$APK"
